@@ -1,5 +1,5 @@
 // Règles sans interface : fusion des données, révision, écriture des formules.
-// Données : { v: 1, rec: { clé: { t: horodatage, v: valeur | null } } }. Clés : item/<id>, rev/<id>, fav/<id>. Pour chaque clé, la plus récente gagne.
+// Données : { v: 1, rec: { clé: { t: horodatage, v: valeur | null } } }. Clés : item/<id>, fav/<id>. Pour chaque clé, la plus récente gagne.
 'use strict';
 (root => {
   const empty = () => ({ v: 1, rec: {} });
@@ -36,25 +36,11 @@
     (!p.scenarios || (Array.isArray(p.scenarios) && p.scenarios.every(s => s && /^[\w-]+$/.test(s.id) && /^[\w-]+$/.test(s.card) && Array.isArray(s.wrong) && s.wrong.every(w => /^[\w-]+$/.test(w)) && s.en?.text)));
   const inLang = (x, l) => ({ title: '', sub: '', formula: '', body: '', example: '', ...(x[l] || x[l === 'en' ? 'fr' : 'en']), id: x.id, type: x.type, theme: x.theme });
 
-  // ---- jours et révision
+  // ---- jours et tirage du jour
   const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const plus = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return dayOf(d); };
-  const STEPS = [1, 3, 7, 14, 30, 60], NEW = 10;
-  // su : étape suivante ; pas su : retour au début, à revoir aujourd'hui
-  const grade = (r, ok, day) => {
-    const first = r?.first || day;
-    if (!ok) return { n: 0, due: day, first };
-    const n = Math.min((r?.n || 0) + 1, STEPS.length);
-    return { n, due: plus(day, STEPS[n - 1]), first };
-  };
   function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ h >>> 13) >>> 0; }
   const shuffled = (list, day) => list.map(x => [hash(day + x.id), x]).sort((a, b) => a[0] - b[0] || (a[1].id < b[1].id ? -1 : 1)).map(x => x[1]);
-  function due(list, d, day) {
-    const rev = x => d.rec['rev/' + x.id]?.v, seen = list.filter(rev);
-    const old = seen.filter(x => rev(x).due <= day).sort((a, b) => rev(a).due < rev(b).due ? -1 : rev(a).due > rev(b).due ? 1 : 0);
-    const left = Math.max(0, NEW - seen.filter(x => rev(x).first === day).length);
-    return [...old, ...shuffled(list.filter(x => !rev(x)), day).slice(0, left)];
-  }
 
   // ---- recherche : sans accents ni majuscules, tous les mots doivent y être
   const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').toLowerCase();
@@ -103,5 +89,5 @@
   const pert = ({ o, m, p }) => ({ e: (o + 4 * m + p) / 6, sd: (p - o) / 6, tri: (o + m + p) / 3 });
   const number = s => { let t = String(s).replace(/[\s\u202f\u00a0]/g, ''); t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.'); return t && Number.isFinite(+t) ? +t : null; };
 
-  Object.assign(root, { Core: { plain, inLang, skillOf, areaOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
+  Object.assign(root, { Core: { plain, inLang, skillOf, areaOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, shuffled, search, formula, esc, evm, pert, number } });
 })(typeof window === 'undefined' ? module.exports : window);

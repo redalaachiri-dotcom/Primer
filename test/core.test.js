@@ -24,15 +24,6 @@ test('deux langues : repli sur l’autre, même structure partout', () => {
   eq.equal(Core.inLang({ id: 'a', type: 'memo', theme: 'T', fr: { title: 'Seul' } }, 'en').title, 'Seul');
   for (const x of Object.values(SEEDS)) for (const k of ['body', 'formula', 'example']) eq.equal(!!x.en[k], !!x.fr[k], x.id + ' ' + k);
 });
-test('révision', () => {
-  const r1 = Core.grade(undefined, true, '2026-12-31'); eq.deepEqual(r1, { n: 1, due: '2027-01-01', first: '2026-12-31' });
-  eq.equal(Core.grade(r1, true, '2027-01-01').due, '2027-01-04');
-  eq.deepEqual(Core.grade(r1, false, '2027-01-01'), { n: 0, due: '2027-01-01', first: '2026-12-31' });
-  const l = Object.values(SEEDS); let d = Core.empty();
-  eq.equal(Core.due(l, d, '2027-01-01').length, 10);
-  for (const x of Core.due(l, d, '2027-01-01')) d = Core.put(d, 'rev/' + x.id, Core.grade(null, true, '2027-01-01'));
-  eq.equal(Core.due(l, d, '2027-01-01').length, 0); eq.equal(Core.due(l, d, '2027-01-02').length, 20);
-});
 test('recherche sans accents, sigle en premier', () => {
   const l = Object.values(SEEDS);
   eq.equal(Core.search(l, 'cpi')[0].id, 's-cpi'); eq.ok(Core.search(l, 'ecart cout').some(x => x.id === 's-cv'));
@@ -147,11 +138,9 @@ test('scénarios : un paquet sans fiches est accepté, un scénario abîmé est 
   eq.ok(Core.isPack({ v: 1, items: [], scenarios: [s] })); eq.ok(!Core.isPack({ v: 1, items: [], scenarios: [{ ...s, card: '"><b' }] })); eq.ok(!Core.isPack({ v: 1, items: [], scenarios: [{ ...s, en: {} }] }));
 });
 
-test('people : tout est traduit, relié, et la bonne réponse ne se devine pas à sa longueur', () => {
+test('people : tout est traduit et relié', () => {
   const walk = (x, p) => { if (typeof x === 'string') eq.ok(x.trim(), p); else { eq.ok(x, p); for (const k in x) walk(x[k], p + '.' + k); } }; walk(People, '');
-  const guides = People.TALKS.map(t => t.id), phases = Project.PHASES.map(p => p.id);
+  const guides = People.TALKS.map(t => t.id), phases = Project.PHASES.map(p => p.id); eq.equal(People.SCENES.length + People.ACTS.length, 28);
+  for (const s of [...People.SCENES, ...People.ACTS]) { eq.ok(s.best.en && s.best.fr && s.why.en && s.why.fr, s.id); eq.equal(s.extra.length, 0, s.id); }
   for (const s of People.SCENES) eq.ok(guides.includes(s.guide), s.id); for (const s of People.ACTS) eq.ok(phases.includes(s.guide), s.id);
-  for (const g of guides) eq.ok(People.SCENES.some(s => s.guide === g), g);
-  for (const l of ['en', 'fr']) { const all = [...People.SCENES, ...People.ACTS], longest = all.filter(s => s.options.every((o, i) => !i || o[l].length < s.options[0][l].length)).length; eq.ok(longest / all.length < .45, l + ' ' + longest + '/' + all.length); }
-  const place = [0, 0, 0]; for (const s of [...People.SCENES, ...People.ACTS]) place[Core.shuffled([{ id: '0' }, { id: '1' }, { id: '2' }], s.id).findIndex(o => o.id === '0')]++; eq.ok(Math.min(...place) >= 4, place.join());
 });

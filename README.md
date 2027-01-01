@@ -1,13 +1,13 @@
 # Primer
 
-Deux apps en une, Soft skills et Hard skills : fiches, outils et révision. Installable, utilisable hors connexion, synchronisée entre appareils. Interface en anglais ; contenu des fiches en anglais ou en français.
+Deux apps en une, Soft skills et Hard skills : une lecture détendue, avec des fiches et des outils. Installable, utilisable hors connexion, synchronisée entre appareils. Interface en anglais ; contenu des fiches en anglais ou en français.
 
 - `content.js` : fiches de départ
-- `core.js` : fusion, révision espacée, recherche, formules, calculs
+- `core.js` : fusion, recherche, formules, calculs
 - `sync.js` : synchronisation avec un dépôt GitHub privé : `primer.json` (modifications et progression) et `packs/*.json` (fiches fournies, en lecture seule)
 - Bias : scénarios (`packs/*.json`, champ `scenarios`, privé) et journal des décisions (`dec/<id>`)
 - `project.js` : carte du projet (phases, étapes, dessin du pont)
-- `people.js` : guides de conversation et mises en situation
+- `people.js` : guides de conversation et situations à lire
 - `know.js` : articles de Wikipédia tirés au hasard (General knowledge)
 - `calc.js` : calculs et conversions
 - `app.js`, `style.css` : interface

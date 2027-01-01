@@ -241,17 +241,12 @@ label .big-f { display: block; font-size: 27px; color: var(--ink); margin: 20px 
 h2 #n { color: var(--soft); margin-left: 10px; }
 
 /* scénarios : un cas devant, l'explication au dos */
-.quiz .front { cursor: default; } .flip.quiz h1.date { margin: 0 0 22px; padding: 0; } .case { font: 300 25px/1.42 var(--serif); margin: 0 0 30px; }
-.opts { margin: auto 0 12px; display: grid; } .opts button { text-align: left; min-height: 50px; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; font: 400 18px/1.35 var(--serif); color: var(--ink); white-space: normal; }
-.opts button:hover { padding-left: 8px; } .opts [aria-pressed] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
-.verdict2 { margin: 0 0 14px; font-size: 15px; } .verdict2.good { color: var(--good); } .verdict2.bad { color: var(--bad); }
+.flip.story h1.date { margin: 0 0 22px; padding: 0; } .case { font: 300 25px/1.42 var(--serif); margin: 0 0 30px; }
 .flip h3, .bit h3 { font: 400 15px/1.4 Hanken, system-ui, sans-serif; color: var(--soft); margin: 22px 0 6px; } .do { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.5; } .do li { margin: 0 0 8px; } .do b { font-weight: 500; }
-#found { align-self: center; margin: 0; }
 /* journal */
 .due { font: inherit; color: var(--bad); } main .bit { margin-top: 34px; } .bit .body { margin-top: 0; white-space: pre-line; } .plain { margin: 0; padding: 0; list-style: none; line-height: 1.6; color: var(--ink); } .plain li { padding: 4px 0; }
 #df > section { margin-top: 64px; } #df .short { max-width: 220px; }
-@media (max-width: 860px) { .case { font-size: 21px; margin-bottom: 22px; } .opts button { font-size: 17px; } }
-.opts button { display: flex; align-items: center; justify-content: flex-start; } .back + .sub:has(+ h1) { margin: 0 0 14px; }
+@media (max-width: 860px) { .case { font-size: 21px; margin-bottom: 22px; } }
 
 /* people */
 h1.tight { margin-bottom: 0; } .path { list-style: none; counter-reset: p; margin: 0; padding: 0; } .path li { counter-increment: p; display: grid; grid-template-columns: 34px 1fr; padding: 13px 0; line-height: 1.5; } .path li + li { border-top: 1px solid var(--line); }
@@ -262,3 +257,7 @@ h1.tight { margin-bottom: 0; } .path { list-style: none; counter-reset: p; margi
 body[data-app=door] #side { display: none; }
 @media (max-width: 350px) { #side { gap: 0 16px; } #side a { font-size: 15px; } }
 main > div > .tight ~ section:first-of-type { margin-top: 64px; }
+/* situations à lire, et suite de lecture */
+.flip.story .case { margin: auto 0; font-size: 28px; line-height: 1.4; padding: 12px 0 20px; }
+.on { display: block; margin-top: 84px; padding: 26px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-decoration: none; font: 300 28px/1.3 var(--serif); } .on small { display: block; font: 400 15px/1.8 Hanken, system-ui, sans-serif; color: var(--soft); }
+@media (max-width: 860px) { .flip.story .case { font-size: 24px; } .on { margin-top: 64px; font-size: 24px; } }
