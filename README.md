@@ -7,6 +7,7 @@ Deux apps en une, Soft skills et Hard skills : fiches, outils et révision. Inst
 - `sync.js` : synchronisation avec un dépôt GitHub privé : `primer.json` (modifications et progression) et `packs/*.json` (fiches fournies, en lecture seule)
 - Bias : scénarios (`packs/*.json`, champ `scenarios`, privé) et journal des décisions (`dec/<id>`)
 - `project.js` : carte du projet (phases, étapes, dessin du pont)
+- `people.js` : guides de conversation et mises en situation
 - `know.js` : articles de Wikipédia tirés au hasard (General knowledge)
 - `calc.js` : calculs et conversions
 - `app.js`, `style.css` : interface

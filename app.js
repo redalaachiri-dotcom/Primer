@@ -65,8 +65,8 @@
   // une saisie en cours n'est jamais effacée par l'arrivée de données
   const refresh = () => { if (!sheet.open && !document.activeElement?.matches('input, select, textarea') && !route().includes('go')) { const y = scrollY; render(); scrollTo(0, y); } };
 
-  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a trois volets. Adresse : #/<pm|bias|know|hard>/<section>/…
-  const NAMES = { pm: 'Project Management', bias: 'Bias', know: 'General knowledge', hard: 'Hard skills' }, SOFTS = ['pm', 'bias', 'know'], isSoft = k => SOFTS.includes(k);
+  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a quatre volets. Adresse : #/<pm|bias|people|know|hard>/<section>/…
+  const NAMES = { pm: 'Project Management', bias: 'Bias', people: 'People', know: 'General knowledge', hard: 'Hard skills' }, SOFTS = ['pm', 'bias', 'people', 'know'], isSoft = k => SOFTS.includes(k);
   const softHome = () => isSoft(read(SOFT)) ? read(SOFT) : 'pm'; // le dernier volet ouvert
   const route = () => location.hash.slice(2).split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
   let app = read(APP) === 'soft' ? softHome() : Object.hasOwn(NAMES, read(APP)) ? read(APP) : '';
@@ -174,43 +174,50 @@
   }
 
   // ------------------------------------------------ biais : scénarios et journal des décisions
-  let scn = null, picked = '', scnTurned = false, scnDealt = false;
+  // un jeu de cas à choix : biais, conversations, project management. Chacun garde sa carte en cours.
+  const games = {};
   // d'abord les cas jamais vus, puis ceux qu'on a manqués, puis tous
-  function deal() {
-    const all = scenarios().filter(s => s.id !== scn?.id), r = s => db.rec['scn/' + s.id]?.v, a = all.filter(s => r(s) == null), b = all.filter(s => r(s) === false), l = a.length ? a : b.length ? b : all;
-    scn = l[Math.floor(Math.random() * l.length)] || scn; picked = ''; scnTurned = false; scnDealt = true;
+  function deal(key, all) {
+    const last = games[key]?.id, rest = all.filter(s => s.id !== last), r = s => db.rec[key + '/' + s.id]?.v, a = rest.filter(s => r(s) == null), b = rest.filter(s => r(s) === false), l = a.length ? a : b.length ? b : rest.length ? rest : all;
+    return games[key] = { id: l[Math.floor(Math.random() * l.length)].id, picked: '', turned: false, dealt: true };
   }
+  // q : { key, all, ask, text(s), options(s) → [id, texte], right(s), why(s), head(s, choisi), more(s) }
+  function quiz(q) {
+    let g = games[q.key], s = q.all.find(x => x.id === g?.id); if (!s) { g = deal(q.key, q.all); s = q.all.find(x => x.id === g.id); }
+    const found = () => `${q.all.filter(x => db.rec[q.key + '/' + x.id]?.v).length} / ${q.all.length} ${tx('found', 'trouvés')}`, opts = Core.shuffled(q.options(s).map(([id, t]) => ({ id, t })), s.id);
+    const html = `<article class="hero flip quiz${g.turned ? ' turned' : ''}${g.dealt ? ' dealt' : ''}"><div class="leaf" lang="${L}">
+        <div class="face front"><h1 class="date">${q.ask}</h1><p class="case">${esc(q.text(s))}</p><div class="opts">${opts.map(o => `<button data-pick="${o.id}"${g.picked === o.id ? ' aria-pressed="true"' : ''}>${esc(o.t)}</button>`).join('')}</div></div>
+        <div class="face verso"><div class="answer"></div><button class="turn">${tx('Back to the case', 'Revenir au cas')}</button></div></div></article>
+        <div class="acts"><button class="main" id="next">${tx('Another case', 'Un autre cas')}</button><span class="sub" id="found">${found()}</span></div>`;
+    g.dealt = false;
+    const answer = () => { const ok = g.picked === q.right(s); $('.answer').innerHTML = `<p class="verdict2 ${ok ? 'good' : 'bad'}">${ok ? tx('Yes, that is it.', 'Oui, c’est ça.') : q.miss(s, g.picked)}</p>${q.head(s)}<p class="body">${esc(q.why(s))}</p>${q.more(s)}`; };
+    return { html, mount() {
+      if (g.picked) answer();
+      const turn = turnable(() => g.turned, v => { g.turned = v; }, () => !!g.picked);
+      for (const b of document.querySelectorAll('[data-pick]')) b.onclick = e => {
+        if (!g.picked) { g.picked = b.dataset.pick; b.setAttribute('aria-pressed', 'true'); answer(); change(q.key + '/' + s.id, g.picked === q.right(s)); $('#found').textContent = found(); }
+        turn(true, e.detail === 0);
+      };
+      $('#next').onclick = () => { deal(q.key, q.all); render(); scrollTo(0, 0); };
+    } };
+  }
+  // que dire, que faire : la première réponse écrite est la bonne
+  const choice = (key, all, ask, more) => quiz({ key, all, ask, text: s => s.text[L], options: s => s.options.map((o, i) => [String(i), o[L]]), right: () => '0', why: s => s.why[L], miss: () => tx('Not quite. Better:', 'Pas tout à fait. Mieux :'), head: s => `<p class="name best">${esc(s.options[0][L])}</p>`, more });
   const decisions = () => Object.entries(db.rec).filter(([k, r]) => k.startsWith('dec/') && r.v).map(([k, r]) => ({ id: k.slice(4), ...r.v })).sort((x, y) => x.day < y.day ? 1 : x.day > y.day ? -1 : 0);
   const pretty = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(L === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const decRow = d => line(url('tools', 'journal', d.id), d.title, d.after ? tx('Reviewed', 'Relue') : d.review && d.review <= dayOf() ? `<b class="due">${tx('To look back at', 'À relire')}</b>` : pretty(d.day));
   function cases() {
     const all = scenarios(), cards = list(), name = id => { const c = cards.find(x => x.id === id); return c ? say(c).title : ''; };
-    if (!scn || !all.some(s => s.id === scn.id)) { scn = null; if (all.length) deal(); }
-    const n = Core.due(mine(), db, dayOf()).length, favs = mine().filter(x => fav(x.id)), ds = decisions(), due = ds.filter(d => !d.after && d.review && d.review <= dayOf()), found = all.filter(s => db.rec['scn/' + s.id]?.v).length;
-    let quiz = '';
-    if (scn) {
-      const s = scn[L] || scn.en, c = cards.find(x => x.id === scn.card), opts = Core.shuffled([scn.card, ...scn.wrong].map(id => ({ id })), scn.id).map(o => o.id).filter(name), good = picked === scn.card, tp = c && say(c).tips;
-      quiz = `<article class="hero flip quiz${scnTurned ? ' turned' : ''}${scnDealt ? ' dealt' : ''}"><div class="leaf" lang="${L}">
-        <div class="face front"><h1 class="date">${tx('Which bias is at work?', 'Quel biais est à l’œuvre ?')}</h1><p class="case">${esc(s.text)}</p><div class="opts">${opts.map(id => `<button data-pick="${id}"${picked === id ? ' aria-pressed="true"' : ''}>${esc(name(id))}</button>`).join('')}</div></div>
-        <div class="face verso"><div class="answer"></div><button class="turn">${tx('Back to the case', 'Revenir au cas')}</button></div></div></article>
-        <div class="acts"><button class="main" id="next">${tx('Another case', 'Un autre cas')}</button><span class="sub" id="found">${found} / ${all.length} ${tx('found', 'trouvés')}</span></div>`;
-      const answer = () => { const ok = picked === scn.card; $('.answer').innerHTML = `<p class="verdict2 ${ok ? 'good' : 'bad'}">${ok ? tx('Yes, that is it.', 'Oui, c’est ça.') : `${tx('Not quite. You chose', 'Pas tout à fait. Tu as choisi')} ${esc(name(picked))}.`}</p><p class="name">${esc(name(scn.card))}</p><p class="body">${esc(s.why)}</p>${tp?.length ? `<h3>${tx('What to do', 'Que faire')}</h3><ul class="do">${tp.slice(0, 2).map(([t, d]) => `<li><b>${esc(t)}</b> ${esc(d)}</li>`).join('')}</ul>` : ''}<p class="source"><a href="${url('card', scn.card)}">${tx('Open the full card', 'Ouvrir la fiche complète')}</a></p>`; };
-      queueMicrotask(() => {
-        if (!$('.quiz')) return; if (picked) answer();
-        const turn = turnable(() => scnTurned, v => { scnTurned = v; }, () => !!picked);
-        for (const b of document.querySelectorAll('[data-pick]')) b.onclick = e => {
-          const first = !picked; if (first) { picked = b.dataset.pick; b.setAttribute('aria-pressed', 'true'); answer(); change('scn/' + scn.id, picked === scn.card); $('#found').textContent = `${scenarios().filter(s => db.rec['scn/' + s.id]?.v).length} / ${all.length} ${tx('found', 'trouvés')}`; }
-          turn(true, e.detail === 0);
-        };
-        $('#next').onclick = () => { deal(); render(); scrollTo(0, 0); };
-      });
-      scnDealt = false;
-    }
-    view.innerHTML = (quiz || `<h1>${tx('Biases', 'Biais')}</h1>`) + (all.length ? '' : hintSync() || '<p class="empty">No cases on this device yet.</p>') + `
+    const n = Core.due(mine(), db, dayOf()).length, favs = mine().filter(x => fav(x.id)), ds = decisions(), due = ds.filter(d => !d.after && d.review && d.review <= dayOf());
+    const words = s => s[L] || s.en, q = all.length && quiz({ key: 'scn', all, ask: tx('Which bias is at work?', 'Quel biais est à l’œuvre ?'), text: s => words(s).text, options: s => [s.card, ...s.wrong].map(id => [id, name(id)]).filter(o => o[1]), right: s => s.card, why: s => words(s).why,
+      miss: (s, id) => `${tx('Not quite. You chose', 'Pas tout à fait. Tu as choisi')} ${esc(name(id))}.`, head: s => `<p class="name">${esc(name(s.card))}</p>`,
+      more: s => { const c = cards.find(x => x.id === s.card), tp = c && say(c).tips; return `${tp?.length ? `<h3>${tx('What to do', 'Que faire')}</h3><ul class="do">${tp.slice(0, 2).map(([t, d]) => `<li><b>${esc(t)}</b> ${esc(d)}</li>`).join('')}</ul>` : ''}<p class="source"><a href="${url('card', s.card)}">${tx('Open the full card', 'Ouvrir la fiche complète')}</a></p>`; } });
+    view.innerHTML = (q ? q.html : `<h1>${tx('Biases', 'Biais')}</h1>`) + (all.length ? '' : hintSync() || '<p class="empty">No cases on this device yet.</p>') + `
       <section><h2>${tx('My decisions', 'Mes décisions')}</h2>${ds.length ? `<ul class="rows">${[...due, ...ds.filter(d => !due.includes(d))].slice(0, 3).map(decRow).join('')}</ul>` : `<p class="sub">${tx('Write down a decision and why you took it. Later, compare with what happened.', 'Note une décision et ses raisons. Plus tard, compare avec ce qui s’est passé.')}</p>`}
         <div class="acts"><a class="btn main" href="${url('tools', 'journal', 'new')}">${tx('Note a decision', 'Noter une décision')}</a>${ds.length > 3 ? `<a class="btn" href="${url('tools', 'journal')}">${tx('See all', 'Tout voir')}</a>` : ''}</div></section>
       ${mine().length ? `<section class="todo"><div><h2>${n ? `${n} card${n > 1 ? 's' : ''} to review` : 'Review done'}</h2><p>${n ? 'It only takes a few minutes.' : 'The next cards will come back at the right time.'}</p></div>${n ? `<a class="btn main" href="${url('review', 'go')}">Start</a>` : ''}</section>` : ''}
       ${favs.length ? `<section><h2>Favourites</h2>${rows(favs)}</section>` : ''}`;
+    if (q) q.mount();
   }
   // une décision ne se modifie que le jour même : plus tard, on la relit telle qu'elle a été écrite
   let draft = null;
@@ -254,6 +261,30 @@
     $('#rm').onclick = () => { const r = raw(); clearTimeout(wait); wait = 0; change('dec/' + id, null); go('tools', 'journal'); toast(tx('Decision deleted', 'Décision supprimée'), () => change('dec/' + id, r)); };
   }
 
+  // ------------------------------------------------ people : que dire, et guides de conversation
+  const talks = () => `<ul class="rows phases" lang="${L}">${People.TALKS.map(t => line(url('library', t.id), t.name[L]).replace('</b>', `<small>${esc(t.when[L])}</small></b>`)).join('')}</ul>`;
+  function practice() {
+    const q = choice('say', People.SCENES, tx('What do you say?', 'Que dis-tu, que fais-tu ?'), s => `<p class="source"><a href="${url('library', s.guide)}">${esc(People.TALKS.find(t => t.id === s.guide).name[L])} →</a></p>`);
+    view.innerHTML = q.html + `<section><h2>${tx('Prepare a conversation', 'Préparer une conversation')}</h2>${talks()}</section>`; q.mount();
+  }
+  function conversation() {
+    const t = People.TALKS.find(x => x.id === route()[2]);
+    if (!t) { view.innerHTML = `<h1>${tx('Conversations', 'Conversations')}</h1>${talks()}`; return; }
+    const note = db.rec['note/talk-' + t.id]?.v || '';
+    view.innerHTML = back(url('library'), 'Conversations') + `<div lang="${L}"><h1 class="tight">${esc(t.name[L])}</h1><p class="body">${esc(t.when[L])}</p>
+      <section><h2>${tx('Step by step', 'Étape par étape')}</h2><ol class="path">${t.steps[L].map(([a, b]) => `<li><b>${esc(a)}</b><span>${esc(b)}</span></li>`).join('')}</ol></section>
+      <section><h2>${tx('What to say', 'Les mots à dire')}</h2><div class="swap">${t.say[L].map(([no, yes]) => `<div><p class="no"><small>${tx('Rather than', 'Plutôt que')}</small>${esc(no)}</p><p class="yes"><small>${tx('Say', 'Dis')}</small>${esc(yes)}</p></div>`).join('')}</div></section>
+      <section><h2>${tx('Watch out', 'Attention')}</h2><p class="body">${esc(t.watch[L])}</p></section></div>
+      <section><h2><label for="note">${tx('Prepare mine', 'Préparer la mienne')}</label></h2><textarea id="note" rows="4" placeholder="${tx('My first sentence, my figures, my fallback…', 'Ma première phrase, mes chiffres, mon repli…')}">${esc(note)}</textarea></section>`;
+    noteField('note/talk-' + t.id);
+  }
+  // une note qui s'enregistre toute seule
+  function noteField(key) {
+    const t = $('#note'), fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; let wait;
+    const keep = () => { clearTimeout(wait); wait = 0; if (t.value.trim() !== (db.rec[key]?.v || '')) change(key, t.value.trim() || null); };
+    t.oninput = () => { fit(); clearTimeout(wait); wait = setTimeout(keep, 500); }; t.onblur = keep; leave = () => { if (wait) keep(); }; fit();
+  }
+
   // ------------------------------------------------ carte du projet
   const did = s => !!db.rec['step/' + s.id]?.v, count = p => p.steps.filter(did).length;
   const progress = () => Object.fromEntries(Project.PHASES.map(p => [p.id, count(p) / p.steps.length]));
@@ -266,6 +297,7 @@
         <ul class="rows phases" lang="${L}">${P.map(x => line(url('today', x.id), x.name[L], `${count(x)} / ${x.steps.length}`).replace('</b>', `<small>${esc(x.part[L])}</small></b>`)).join('')}</ul>
         <p class="sub">${total ? next ? `${tx('Next', 'Ensuite')}${L === 'fr' ? '\u00a0' : ''}: ${esc(next.steps.find(s => !did(s))[L])}` : tx('The bridge is open.', 'Le pont est ouvert.') : tx('Tick the steps of your project: the bridge builds itself as you go.', 'Coche les étapes de ton projet : le pont se construit à mesure.')}</p>
         ${total ? `<div class="acts"><button id="fresh">${tx('Start a new project', 'Commencer un nouveau projet')}</button></div>` : ''}
+        <section class="todo"><div><h2>${tx('What do you do next?', 'Que fais-tu ensuite ?')}</h2><p>${tx('Project situations, three choices.', 'Des situations de projet, trois choix.')}</p></div><a class="btn main" href="${url('tools', 'next')}">${tx('Practise', 'M’exercer')}</a></section>
         <section class="todo"><div><h2>${n ? `${n} card${n > 1 ? 's' : ''} to review` : 'Review done'}</h2><p>${n ? 'It only takes a few minutes.' : 'The next cards will come back at the right time.'}</p></div>${n ? `<a class="btn main" href="${url('review', 'go')}">Start</a>` : ''}</section>
         ${favs.length ? `<section><h2>Favourites</h2>${rows(favs)}</section>` : ''}` + hintSync();
       if (total) $('#fresh').onclick = () => {
@@ -291,6 +323,7 @@
       if (app === 'know') return article();
       if (app === 'pm') return project();
       if (app === 'bias') return cases();
+      if (app === 'people') return practice();
       const day = dayOf(), l = mine(), x = l.length && say(Core.shuffled(l, 'jour' + day)[0]), n = Core.due(l, db, day).length, favs = l.filter(i => fav(i.id));
       view.innerHTML = `<h1 class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>` + (x ? `
         <article class="hero" lang="${L}"><h2><a href="${url('card', x.id)}">${esc(x.title)}</a></h2>${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}<a class="btn" href="${url('card', x.id)}">Open card</a></article>
@@ -298,6 +331,7 @@
         ${favs.length ? `<section><h2>Favourites</h2>${rows(favs)}</section>` : ''}` : '<p class="empty">No cards here yet. Add the first one.</p>') + hintSync();
     },
     library() {
+      if (app === 'people') return conversation();
       const th = route()[2], l = mine();
       if (th) {
         const g = l.filter(x => x.theme === th);
@@ -317,6 +351,10 @@
     },
     tools() {
       if (app === 'bias' && route()[2] === 'journal') return journal(route()[3]);
+      if (app === 'pm' && route()[2] === 'next') {
+        const q = choice('act', People.ACTS, tx('What do you do next?', 'Que fais-tu ensuite ?'), s => `<p class="source"><a href="${url('today', s.guide)}">${esc(Project.PHASES.find(p => p.id === s.guide).name[L])} →</a></p>`);
+        view.innerHTML = back(url('tools'), 'Tools') + q.html; q.mount(); return;
+      }
       const [, , kind, key, n] = route(), all = list(), home = back(url('tools'), 'Tools'), of = ids => ids.map(id => all.find(x => x.id === id)).filter(Boolean);
       const c = kind === 'calc' && CALCS.find(x => x.id === key), gs = app === 'bias' ? guides() : [], g = kind === 'guide' && gs.find(x => x.id === key);
       if (c) { view.innerHTML = home + `<h1>${c.title}</h1><div class="calc"></div>`; mountCalc($('.calc'), c); return; }
@@ -327,7 +365,7 @@
           : `<ul class="rows" lang="${L}">${g.list.map((q, i) => line(url('tools', 'guide', g.id, i), q[L], of(q.cards).length)).join('')}</ul>`); return;
       }
       const cs = CALCS.filter(x => x.app === app), names = [...new Set(cs.map(x => x.group || 'Calculations'))];
-      view.innerHTML = '<h1>Tools</h1><div id="res">' + (app === 'bias' ? `<section><h2>Journal</h2><ul class="rows">${line(url('tools', 'journal'), tx('Decision journal', 'Journal des décisions'), decisions().length || '')}</ul></section>` : '') + (gs.length ? `<section><h2>In practice</h2><ul class="rows" lang="${L}">${gs.map(x => line(url('tools', 'guide', x.id), x[L], x.list.length)).join('')}</ul></section>` : '')
+      view.innerHTML = '<h1>Tools</h1><div id="res">' + (app === 'pm' ? `<section><h2>${tx('Practice', 'S’exercer')}</h2><ul class="rows">${line(url('tools', 'next'), tx('What do you do next?', 'Que fais-tu ensuite ?'), People.ACTS.length)}</ul></section>` : '') + (app === 'bias' ? `<section><h2>Journal</h2><ul class="rows">${line(url('tools', 'journal'), tx('Decision journal', 'Journal des décisions'), decisions().length || '')}</ul></section>` : '') + (gs.length ? `<section><h2>In practice</h2><ul class="rows" lang="${L}">${gs.map(x => line(url('tools', 'guide', x.id), x[L], x.list.length)).join('')}</ul></section>` : '')
         + names.map(t => `<section><h2>${t}</h2><ul class="rows">${cs.filter(x => (x.group || 'Calculations') === t).map(x => line(url('tools', 'calc', x.id), x.title)).join('')}</ul></section>`).join('') + '</div>' + (gs.length || cs.length ? '' : '<p class="empty">Your situations and questions appear here with your private cards.</p>' + hintSync());
     },
     review() {
@@ -364,9 +402,7 @@
         ${src ? `<p class="source" lang="fr">${esc(src)}</p>` : ''}${wiki(x.url)}
         <div class="acts"><button id="fv">${fav(id) ? 'Remove favourite' : 'Add to favourites'}</button><button id="ed">Edit</button><button id="rm" class="danger">Delete</button></div>`;
       if (c) mountCalc($('.mount'), c);
-      const t = $('#note'), fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; let wait;
-      const keep = () => { clearTimeout(wait); wait = 0; if (t.value.trim() !== (db.rec['note/' + id]?.v || '')) change('note/' + id, t.value.trim() || null); };
-      t.oninput = () => { fit(); clearTimeout(wait); wait = setTimeout(keep, 500); }; t.onblur = keep; leave = () => { if (wait) keep(); }; fit();
+      noteField('note/' + id);
       $('#fv').onclick = () => { change('fav/' + id, !fav(id)); $('#fv').textContent = fav(id) ? 'Remove favourite' : 'Add to favourites'; };
       $('#ed').onclick = () => edit(raw);
       $('#rm').onclick = () => { const th = raw.theme; change('item/' + id, null); go('library', th); toast('Card deleted', () => change('item/' + id, raw)); };
@@ -387,11 +423,11 @@
     if (Object.hasOwn(NAMES, a)) { if (a !== app) { app = a; asked = ''; } try { localStorage.setItem(APP, JSON.stringify(app)); if (isSoft(app)) localStorage.setItem(SOFT, JSON.stringify(app)); } catch {} }
     else if (app && a !== 'door') { history.replaceState(null, '', url('today')); }
     else { door(); return; }
-    if (app === 'know' && section() === 'tools') { history.replaceState(null, '', url('today')); hash = location.hash; } // pas d'outils ici
+    if (app === 'know' && section() === 'tools' || app === 'people' && ['tools', 'review'].includes(section())) { history.replaceState(null, '', url('today')); hash = location.hash; } // pas d'outils ici
     document.body.dataset.app = isSoft(app) ? 'soft' : 'hard'; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
     const s = Object.hasOwn(PAGES, section()) ? section() : 'today'; PAGES[s]();
     const here = s === 'card' ? 'library' : s;
-    $('nav').innerHTML = [['today', app === 'pm' ? 'Project' : 'Today'], ['library', 'Library'], ['tools', 'Tools'], ['review', 'Review']].filter(([k]) => app !== 'know' || k !== 'tools').map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+    $('nav').innerHTML = [['today', app === 'pm' ? 'Project' : app === 'people' ? 'Practice' : 'Today'], ['library', app === 'people' ? 'Conversations' : 'Library'], ['tools', 'Tools'], ['review', 'Review']].filter(([k]) => app === 'people' ? k === 'today' || k === 'library' : app !== 'know' || k !== 'tools').map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
     // l'autre app s'ouvre à la même rubrique
     $('#apps').innerHTML = [[isSoft(app) ? app : softHome(), 'Soft'], ['hard', 'Hard']].map(([k, t]) => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${t} skills">${t}</a>`).join('');
     $('#side').innerHTML = isSoft(app) ? SOFTS.map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';
@@ -404,7 +440,7 @@
     const v = x ? say(x) : { type: app === 'bias' ? 'biais' : 'definition', theme: section() === 'library' ? route()[2] || '' : '', title: '', sub: '', formula: '', body: '', example: '' };
     open(`<form id="fm" novalidate><div class="top"><h2>${x ? 'Edit card' : 'New card'}</h2><button type="button" class="quiet" data-x>Close</button></div><p class="sub">${x && !x[L] ? `Not translated yet. Write the ${L === 'fr' ? 'French' : 'English'} version here.` : `Text in ${L === 'fr' ? 'French' : 'English'}. Switch language to write the other version.`}</p>
       <div class="two"><label>Type<select name="type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}"${k === v.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Section<select name="area">${Object.entries(NAMES).map(([k, t]) => `<option value="${k}"${k === (x ? Core.areaOf(x) : app || 'pm') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label>Section<select name="area">${Object.entries(NAMES).filter(([k]) => k !== 'people').map(([k, t]) => `<option value="${k}"${k === (x ? Core.areaOf(x) : app === 'people' ? 'pm' : app || 'pm') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <label>Topic<input name="theme" list="ths" value="${esc(v.theme)}" placeholder="PMP, Excel, English…"><datalist id="ths">${themes().map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
       <label>Title<input name="title" value="${esc(v.title)}"></label><label>Abbreviation or translation<input name="sub" value="${esc(v.sub)}"></label>
       <label id="lf">Formula<input name="formula" value="${esc(v.formula)}" placeholder="CPI = EV / AC" autocapitalize="off" autocorrect="off" spellcheck="false"><output class="big-f"></output></label>

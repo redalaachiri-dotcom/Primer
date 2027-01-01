@@ -1,7 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
-const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js');
+const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
   const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
@@ -145,4 +145,13 @@ test('carte du projet : contenu complet et dessin au prorata', () => {
 test('scénarios : un paquet sans fiches est accepté, un scénario abîmé est refusé', () => {
   const s = { id: 'A1', card: 'b-A1', wrong: ['b-B1', 'b-C1'], en: { text: 'x' } };
   eq.ok(Core.isPack({ v: 1, items: [], scenarios: [s] })); eq.ok(!Core.isPack({ v: 1, items: [], scenarios: [{ ...s, card: '"><b' }] })); eq.ok(!Core.isPack({ v: 1, items: [], scenarios: [{ ...s, en: {} }] }));
+});
+
+test('people : tout est traduit, relié, et la bonne réponse ne se devine pas à sa longueur', () => {
+  const walk = (x, p) => { if (typeof x === 'string') eq.ok(x.trim(), p); else { eq.ok(x, p); for (const k in x) walk(x[k], p + '.' + k); } }; walk(People, '');
+  const guides = People.TALKS.map(t => t.id), phases = Project.PHASES.map(p => p.id);
+  for (const s of People.SCENES) eq.ok(guides.includes(s.guide), s.id); for (const s of People.ACTS) eq.ok(phases.includes(s.guide), s.id);
+  for (const g of guides) eq.ok(People.SCENES.some(s => s.guide === g), g);
+  for (const l of ['en', 'fr']) { const all = [...People.SCENES, ...People.ACTS], longest = all.filter(s => s.options.every((o, i) => !i || o[l].length < s.options[0][l].length)).length; eq.ok(longest / all.length < .45, l + ' ' + longest + '/' + all.length); }
+  const place = [0, 0, 0]; for (const s of [...People.SCENES, ...People.ACTS]) place[Core.shuffled([{ id: '0' }, { id: '1' }, { id: '2' }], s.id).findIndex(o => o.id === '0')]++; eq.ok(Math.min(...place) >= 4, place.join());
 });
