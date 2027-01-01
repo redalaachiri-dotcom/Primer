@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-  <meta name="theme-color" content="#1a1c20"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#e5dbca"><meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Primer">
   <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
   <title>Primer</title>
@@ -13,19 +13,14 @@
 </head>
 <body>
   <header>
-    <a class="brand" href="#/today">Primer</a>
-    <nav aria-label="Pages">
-      <a href="#/today">Today</a>
-      <a href="#/cards">Cards</a>
-      <a href="#/review">Review</a>
-      <a href="#/calc">Calculate</a>
-    </nav>
+    <div id="apps" role="navigation" aria-label="Soft or hard skills"></div>
+    <nav aria-label="Pages"></nav>
     <div class="end"><button id="sync" class="quiet"><i></i><span></span></button><button id="add" class="main">Add</button></div>
     <div class="lang" id="lang"></div>
   </header>
   <main id="view" tabindex="-1"></main>
   <dialog id="sheet"></dialog>
   <div id="toast" role="status"></div>
-  <script src="content.js"></script><script src="core.js"></script><script src="sync.js"></script><script src="app.js"></script>
+  <script src="content.js"></script><script src="core.js"></script><script src="calc.js"></script><script src="sync.js"></script><script src="app.js"></script>
 </body>
 </html>

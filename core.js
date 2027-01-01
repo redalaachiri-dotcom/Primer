@@ -100,5 +100,5 @@
   const pert = ({ o, m, p }) => ({ e: (o + 4 * m + p) / 6, sd: (p - o) / 6, tri: (o + m + p) / 3 });
   const number = s => { let t = String(s).replace(/[\s\u202f\u00a0]/g, ''); t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.'); return t && Number.isFinite(+t) ? +t : null; };
 
-  Object.assign(root, { Core: { inLang, skillOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
+  Object.assign(root, { Core: { plain, inLang, skillOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
 })(typeof window === 'undefined' ? module.exports : window);
