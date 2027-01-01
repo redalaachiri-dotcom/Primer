@@ -159,7 +159,7 @@
       card.onclick = e => {
         if (e.target.closest('a') || String(getSelection())) return; // lien ou texte sélectionné
         turned = !turned; card.classList.toggle('turned', turned); sides();
-        if (e.detail === 0) $(turned ? '.verso .turn' : '.front .turn', card).focus({ preventScroll: true }); // au clavier
+        if (e.detail === 0) setTimeout(() => $(turned ? '.verso .turn' : '.front .turn', card).focus({ preventScroll: true }), 720); // au clavier, une fois la face visible
       };
       if (!kept) $('#keep').onclick = () => { change('item/' + fact.id, fact); article(); toast('Kept in your library'); };
     }
