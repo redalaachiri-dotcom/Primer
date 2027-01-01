@@ -54,5 +54,16 @@
     const other = en.page.langlinks?.[0]?.title, fr = other ? await ask('fr', other).catch(() => null) : null;
     return { id: 'w-' + Array.from(new TextEncoder().encode(title), b => b.toString(36).padStart(2, '0')).join(''), type: 'memo', skill: 'soft', area: 'know', theme: topic, en: en.words, ...(fr && { fr: fr.words }) };
   }
-  Object.assign(root, { Know: { ALL, EVERY, pick, wantFeatured, featured, cut, get } });
+  // gravure : une rosace de traits fins, comme sur un billet. Le thème donne le nombre de pétales, le titre donne le reste.
+  function rosette(theme, title) {
+    let h = 2166136261; for (const c of title) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0;
+    const t = Object.keys(TOPICS).indexOf(theme), n = 5 + (t < 0 ? 12 : t), a = .16 + (h % 13) / 100, twist = .5 + (h >>> 5) % 10 / 10, m = 2 + (h >>> 9) % 3, out = [];
+    for (let j = 0; j < 22; j++) {
+      const R = 34 + j * 7, ph = j / 22 * Math.PI * twist, p = [];
+      for (let i = 0; i < 240; i++) { const th = i / 240 * 2 * Math.PI, r = R * (1 + a * Math.cos(n * th + ph) + a * .4 * Math.cos(n * m * th - ph * 2)); p.push((r * Math.cos(th)).toFixed(1) + ' ' + (r * Math.sin(th)).toFixed(1)); }
+      out.push('M' + p.join('L') + 'Z');
+    }
+    return `<svg class="rosette" viewBox="-260 -260 520 520" aria-hidden="true"><path d="${out.join('')}"/></svg>`;
+  }
+  Object.assign(root, { Know: { ALL, EVERY, pick, wantFeatured, featured, rosette, cut, get } });
 })(typeof window === 'undefined' ? module.exports : window);

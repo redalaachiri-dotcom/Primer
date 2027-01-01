@@ -125,3 +125,7 @@ test('articles de qualité : traduits, jamais déjà vus, un sur quatre', async 
   try { eq.deepEqual(await Know.featured(['Vu']), { topic: 'Featured articles', title: 'Bon' }); pages = undefined; eq.equal(await Know.featured([]), null); } finally { globalThis.fetch = real; }
   eq.equal(Know.wantFeatured(() => .24), true); eq.equal(Know.wantFeatured(() => .25), false);
 });
+
+test('gravure : stable pour un sujet, différente d’un sujet à l’autre, sans contenu du titre', () => {
+  const r = Know.rosette; eq.equal(r('Space', 'Mars'), r('Space', 'Mars')); eq.notEqual(r('Space', 'Mars'), r('Space', 'Venus')); eq.ok(!/NaN|<script/.test(r('Featured articles', '<script>')));
+});
