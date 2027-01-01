@@ -141,3 +141,8 @@ test('carte du projet : contenu complet et dessin au prorata', () => {
   eq.deepEqual([Project.shown(10, 0), Project.shown(10, .01), Project.shown(10, .5), Project.shown(10, 1)], [0, 1, 5, 10]);
   eq.ok(!/NaN|undefined/.test(Project.bridge({ init: 1, plan: .5 }, id => '#' + id)));
 });
+
+test('scénarios : un paquet sans fiches est accepté, un scénario abîmé est refusé', () => {
+  const s = { id: 'A1', card: 'b-A1', wrong: ['b-B1', 'b-C1'], en: { text: 'x' } };
+  eq.ok(Core.isPack({ v: 1, items: [], scenarios: [s] })); eq.ok(!Core.isPack({ v: 1, items: [], scenarios: [{ ...s, card: '"><b' }] })); eq.ok(!Core.isPack({ v: 1, items: [], scenarios: [{ ...s, en: {} }] }));
+});

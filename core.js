@@ -32,7 +32,8 @@
   const topic = t => { const m = /^(PMP|Biases)\b[ ·]*(.+)$/.exec(t), n = m ? m[2] : t; return { group: m ? (m[1] === 'PMP' ? 'PMP' : 'Biases and laws') : '', name: n[0].toUpperCase() + n.slice(1) }; };
   // un paquet de fiches du dépôt privé : lu, jamais modifié par l'app
   const isPack = p => !!p && p.v === 1 && Array.isArray(p.items) && p.items.every(x => x && /^[\w-]+$/.test(x.id) && typeof x.theme === 'string' && (x.en?.title || x.fr?.title)) &&
-    (!p.guides || (Array.isArray(p.guides) && p.guides.every(g => g && /^[\w-]+$/.test(g.id) && Array.isArray(g.list) && g.list.every(i => Array.isArray(i.cards)))));
+    (!p.guides || (Array.isArray(p.guides) && p.guides.every(g => g && /^[\w-]+$/.test(g.id) && Array.isArray(g.list) && g.list.every(i => Array.isArray(i.cards))))) &&
+    (!p.scenarios || (Array.isArray(p.scenarios) && p.scenarios.every(s => s && /^[\w-]+$/.test(s.id) && /^[\w-]+$/.test(s.card) && Array.isArray(s.wrong) && s.wrong.every(w => /^[\w-]+$/.test(w)) && s.en?.text)));
   const inLang = (x, l) => ({ title: '', sub: '', formula: '', body: '', example: '', ...(x[l] || x[l === 'en' ? 'fr' : 'en']), id: x.id, type: x.type, theme: x.theme });
 
   // ---- jours et révision

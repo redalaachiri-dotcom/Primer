@@ -32,6 +32,7 @@
   let packs = read(PACKS) || {}, packsAt = 0, base;
   const gather = () => { base = { ...SEEDS }; for (const p of Object.values(packs)) if (Core.isPack(p?.pack)) for (const x of p.pack.items) base[x.id] = x; };
   const guides = () => Object.values(packs).flatMap(p => Core.isPack(p?.pack) ? p.pack.guides || [] : []);
+  const scenarios = () => Object.values(packs).flatMap(p => Core.isPack(p?.pack) ? p.pack.scenarios || [] : []);
   gather();
   async function getPacks(remote) {
     if (Date.now() - packsAt < 10 * 60e3) return false;
@@ -154,16 +155,103 @@
         ${factOld ? '<p class="empty">Wikipedia cannot be reached. This is an article you have already seen.</p>' : ''}
         <div class="acts"><button class="main" id="next"${hunting ? ' disabled' : ''}>${hunting ? 'Loading…' : 'Another one'}</button>${kept ? `<a class="btn" href="${url('card', fact.id)}">Kept. Open card</a>` : '<button id="keep">Keep</button>'}</div>`;
       dealt = false; // l'arrivée ne se joue qu'une fois par carte
-      const card = $('.flip'), sides = () => { $('.front', card).inert = turned; $('.verso', card).inert = !turned; };
-      sides();
-      card.onclick = e => {
-        if (e.target.closest('a') || String(getSelection())) return; // lien ou texte sélectionné
-        turned = !turned; card.classList.toggle('turned', turned); sides();
-        if (e.detail === 0) setTimeout(() => $(turned ? '.verso .turn' : '.front .turn', card).focus({ preventScroll: true }), 720); // au clavier, une fois la face visible
-      };
+      turnable(() => turned, v => { turned = v; });
       if (!kept) $('#keep').onclick = () => { change('item/' + fact.id, fact); article(); toast('Kept in your library'); };
     }
     if ($('#next')) $('#next').onclick = async () => { scrollTo(0, 0); await hunt(); $('#next')?.focus({ preventScroll: true }); };
+  }
+
+  // carte à retourner : un appui n'importe où, sauf sur un lien ou un texte sélectionné
+  function turnable(get, set, can = () => true) {
+    const card = $('.flip'), sides = () => { $('.front', card).inert = get(); $('.verso', card).inert = !get(); };
+    sides();
+    const turn = (v, keys) => {
+      set(v); card.classList.toggle('turned', v); sides();
+      if (keys) setTimeout(() => $(v ? '.verso .turn' : '.front button', card)?.focus({ preventScroll: true }), 720); // au clavier, une fois la face visible
+    };
+    card.onclick = e => { if (!e.target.closest('a, [data-pick]') && !String(getSelection()) && can()) turn(!get(), e.detail === 0); };
+    return turn;
+  }
+
+  // ------------------------------------------------ biais : scénarios et journal des décisions
+  let scn = null, picked = '', scnTurned = false, scnDealt = false;
+  // d'abord les cas jamais vus, puis ceux qu'on a manqués, puis tous
+  function deal() {
+    const all = scenarios().filter(s => s.id !== scn?.id), r = s => db.rec['scn/' + s.id]?.v, a = all.filter(s => r(s) == null), b = all.filter(s => r(s) === false), l = a.length ? a : b.length ? b : all;
+    scn = l[Math.floor(Math.random() * l.length)] || scn; picked = ''; scnTurned = false; scnDealt = true;
+  }
+  const decisions = () => Object.entries(db.rec).filter(([k, r]) => k.startsWith('dec/') && r.v).map(([k, r]) => ({ id: k.slice(4), ...r.v })).sort((x, y) => x.day < y.day ? 1 : x.day > y.day ? -1 : 0);
+  const pretty = d => d ? new Date(d + 'T12:00:00').toLocaleDateString(L === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const decRow = d => line(url('tools', 'journal', d.id), d.title, d.after ? tx('Reviewed', 'Relue') : d.review && d.review <= dayOf() ? `<b class="due">${tx('To look back at', 'À relire')}</b>` : pretty(d.day));
+  function cases() {
+    const all = scenarios(), cards = list(), name = id => { const c = cards.find(x => x.id === id); return c ? say(c).title : ''; };
+    if (!scn || !all.some(s => s.id === scn.id)) { scn = null; if (all.length) deal(); }
+    const n = Core.due(mine(), db, dayOf()).length, favs = mine().filter(x => fav(x.id)), ds = decisions(), due = ds.filter(d => !d.after && d.review && d.review <= dayOf()), found = all.filter(s => db.rec['scn/' + s.id]?.v).length;
+    let quiz = '';
+    if (scn) {
+      const s = scn[L] || scn.en, c = cards.find(x => x.id === scn.card), opts = Core.shuffled([scn.card, ...scn.wrong].map(id => ({ id })), scn.id).map(o => o.id).filter(name), good = picked === scn.card, tp = c && say(c).tips;
+      quiz = `<article class="hero flip quiz${scnTurned ? ' turned' : ''}${scnDealt ? ' dealt' : ''}"><div class="leaf" lang="${L}">
+        <div class="face front"><h1 class="date">${tx('Which bias is at work?', 'Quel biais est à l’œuvre ?')}</h1><p class="case">${esc(s.text)}</p><div class="opts">${opts.map(id => `<button data-pick="${id}"${picked === id ? ' aria-pressed="true"' : ''}>${esc(name(id))}</button>`).join('')}</div></div>
+        <div class="face verso"><div class="answer"></div><button class="turn">${tx('Back to the case', 'Revenir au cas')}</button></div></div></article>
+        <div class="acts"><button class="main" id="next">${tx('Another case', 'Un autre cas')}</button><span class="sub" id="found">${found} / ${all.length} ${tx('found', 'trouvés')}</span></div>`;
+      const answer = () => { const ok = picked === scn.card; $('.answer').innerHTML = `<p class="verdict2 ${ok ? 'good' : 'bad'}">${ok ? tx('Yes, that is it.', 'Oui, c’est ça.') : `${tx('Not quite. You chose', 'Pas tout à fait. Tu as choisi')} ${esc(name(picked))}.`}</p><p class="name">${esc(name(scn.card))}</p><p class="body">${esc(s.why)}</p>${tp?.length ? `<h3>${tx('What to do', 'Que faire')}</h3><ul class="do">${tp.slice(0, 2).map(([t, d]) => `<li><b>${esc(t)}</b> ${esc(d)}</li>`).join('')}</ul>` : ''}<p class="source"><a href="${url('card', scn.card)}">${tx('Open the full card', 'Ouvrir la fiche complète')}</a></p>`; };
+      queueMicrotask(() => {
+        if (!$('.quiz')) return; if (picked) answer();
+        const turn = turnable(() => scnTurned, v => { scnTurned = v; }, () => !!picked);
+        for (const b of document.querySelectorAll('[data-pick]')) b.onclick = e => {
+          const first = !picked; if (first) { picked = b.dataset.pick; b.setAttribute('aria-pressed', 'true'); answer(); change('scn/' + scn.id, picked === scn.card); $('#found').textContent = `${scenarios().filter(s => db.rec['scn/' + s.id]?.v).length} / ${all.length} ${tx('found', 'trouvés')}`; }
+          turn(true, e.detail === 0);
+        };
+        $('#next').onclick = () => { deal(); render(); scrollTo(0, 0); };
+      });
+      scnDealt = false;
+    }
+    view.innerHTML = (quiz || `<h1>${tx('Biases', 'Biais')}</h1>`) + (all.length ? '' : hintSync() || '<p class="empty">No cases on this device yet.</p>') + `
+      <section><h2>${tx('My decisions', 'Mes décisions')}</h2>${ds.length ? `<ul class="rows">${[...due, ...ds.filter(d => !due.includes(d))].slice(0, 3).map(decRow).join('')}</ul>` : `<p class="sub">${tx('Write down a decision and why you took it. Later, compare with what happened.', 'Note une décision et ses raisons. Plus tard, compare avec ce qui s’est passé.')}</p>`}
+        <div class="acts"><a class="btn main" href="${url('tools', 'journal', 'new')}">${tx('Note a decision', 'Noter une décision')}</a>${ds.length > 3 ? `<a class="btn" href="${url('tools', 'journal')}">${tx('See all', 'Tout voir')}</a>` : ''}</div></section>
+      ${mine().length ? `<section class="todo"><div><h2>${n ? `${n} card${n > 1 ? 's' : ''} to review` : 'Review done'}</h2><p>${n ? 'It only takes a few minutes.' : 'The next cards will come back at the right time.'}</p></div>${n ? `<a class="btn main" href="${url('review', 'go')}">Start</a>` : ''}</section>` : ''}
+      ${favs.length ? `<section><h2>Favourites</h2>${rows(favs)}</section>` : ''}`;
+  }
+  // une décision ne se modifie que le jour même : plus tard, on la relit telle qu'elle a été écrite
+  let draft = null;
+  function journal(id) {
+    const ds = decisions(), qs = guides().find(g => g.id === 'decide')?.list || [], home = back(url('today'), tx('Bias', 'Biais')), up = back(url('tools', 'journal'), tx('Decision journal', 'Journal des décisions'));
+    if (!id) { view.innerHTML = home + `<h1>${tx('Decision journal', 'Journal des décisions')}</h1>` + (ds.length ? `<ul class="rows">${ds.map(decRow).join('')}</ul>` : `<p class="empty">${tx('No decision yet.', 'Aucune décision pour l’instant.')}</p>`) + `<div class="acts"><a class="btn main" href="${url('tools', 'journal', 'new')}">${tx('Note a decision', 'Noter une décision')}</a></div>`; return; }
+    const d = ds.find(x => x.id === id), editing = id === 'new' || draft?.id === id;
+    if (!d && id !== 'new') { view.innerHTML = up + `<p class="empty">${tx('This decision is not on this device.', 'Cette décision n’est pas sur cet appareil.')}</p>`; return; }
+    if (editing) {
+      if (draft?.id !== id) draft = { id, title: '', why: '', doubt: '', expect: '', review: Core.plus(dayOf(), 90), asked: [] };
+      view.innerHTML = up + `<h1>${id === 'new' ? tx('New decision', 'Nouvelle décision') : tx('Edit the decision', 'Modifier la décision')}</h1><form id="df" novalidate>
+        <label>${tx('The decision', 'La décision')}<input name="title" value="${esc(draft.title)}"></label>
+        <label>${tx('Why, and what you ruled out', 'Pourquoi, et ce que tu as écarté')}<textarea name="why" rows="4">${esc(draft.why)}</textarea></label>
+        <label>${tx('What you are not sure of', 'Ce dont tu n’es pas sûr')}<textarea name="doubt" rows="2">${esc(draft.doubt)}</textarea></label>
+        <label>${tx('What you expect to happen', 'Ce que tu penses qu’il va se passer')}<textarea name="expect" rows="2">${esc(draft.expect)}</textarea></label>
+        <label class="short">${tx('Look back on', 'Relire le')}<input type="date" name="review" value="${esc(draft.review)}"></label>
+        ${qs.length ? `<section><h2>${tx('Before deciding', 'Avant de décider')}</h2><p class="sub">${tx('Tick the questions you have really asked yourself.', 'Coche les questions que tu t’es vraiment posées.')}</p><ul class="steps">${qs.map((q, i) => `<li><label><input type="checkbox" name="q${i}"${draft.asked.includes(i) ? ' checked' : ''}><span>${esc(q[L])}</span></label></li>`).join('')}</ul></section>` : ''}
+        <p class="err" role="alert"></p><div class="acts"><button class="main">${tx('Save', 'Enregistrer')}</button><button type="button" id="drop">${tx('Cancel', 'Annuler')}</button></div></form>`;
+      const f = $('#df'), el = f.elements;
+      f.oninput = () => { $('.err', f).textContent = ''; for (const k of ['title', 'why', 'doubt', 'expect', 'review']) draft[k] = el[k].value; draft.asked = qs.map((q, i) => i).filter(i => el['q' + i].checked); };
+      $('#drop').onclick = () => { draft = null; if (d) render(); else go('today'); };
+      f.onsubmit = e => {
+        e.preventDefault(); f.oninput();
+        if (!draft.title.trim()) { $('.err', f).textContent = tx('Write the decision first.', 'Écris d’abord la décision.'); el.title.focus(); return; }
+        const { id: was, ...v } = draft, key = was === 'new' ? (crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2)) : was; draft = null;
+        for (const k of ['title', 'why', 'doubt', 'expect']) v[k] = v[k].trim();
+        change('dec/' + key, { ...(d && { day: d.day, after: d.after }), ...(!d && { day: dayOf() }), ...v, of: qs.length });
+        if (was === 'new') history.replaceState(null, '', url('tools', 'journal', key)); hash = location.hash; render(); scrollTo(0, 0); toast(tx('Decision saved', 'Décision enregistrée'));
+      };
+      return;
+    }
+    const bit = (t, x) => x ? `<section class="bit"><h3>${t}</h3><p class="body">${esc(x)}</p></section>` : '', missed = qs.filter((q, i) => !(d.asked || []).includes(i));
+    view.innerHTML = up + `<p class="sub">${pretty(d.day)}</p><h1>${esc(d.title)}</h1>${bit(tx('Why', 'Pourquoi'), d.why)}${bit(tx('Not sure of', 'Pas sûr de'), d.doubt)}${bit(tx('Expected', 'Attendu'), d.expect)}
+      ${qs.length && missed.length ? `<section class="bit"><h3>${tx('Questions not asked', 'Questions non posées')}</h3><ul class="plain" lang="${L}">${missed.map(q => `<li>${esc(q[L])}</li>`).join('')}</ul></section>` : ''}
+      <section><h2><label for="after">${tx('What happened', 'Ce qui s’est passé')}</label></h2><p class="sub">${d.review && d.review > dayOf() ? `${tx('To look back at on', 'À relire le')} ${pretty(d.review)}. ` : ''}${tx('Judge the decision on what you knew that day, not on how it ended.', 'Juge la décision sur ce que tu savais ce jour-là, pas sur la façon dont elle a fini.')}</p><textarea id="after" rows="3">${esc(d.after || '')}</textarea></section>
+      <div class="acts">${d.day === dayOf() ? `<button id="ed">${tx('Edit', 'Modifier')}</button>` : ''}<button id="rm" class="danger">${tx('Delete', 'Supprimer')}</button></div>`;
+    const raw = () => db.rec['dec/' + id]?.v, t = $('#after'); let wait;
+    const keep = () => { clearTimeout(wait); wait = 0; const r = raw(); if (r && t.value.trim() !== (r.after || '')) change('dec/' + id, { ...r, after: t.value.trim() }); };
+    t.oninput = () => { clearTimeout(wait); wait = setTimeout(keep, 500); }; t.onblur = keep; leave = () => { if (wait) keep(); };
+    if ($('#ed')) $('#ed').onclick = () => { keep(); const r = raw(); draft = { id, title: r.title, why: r.why, doubt: r.doubt, expect: r.expect, review: r.review, asked: r.asked || [] }; leave = null; render(); };
+    $('#rm').onclick = () => { const r = raw(); clearTimeout(wait); wait = 0; change('dec/' + id, null); go('tools', 'journal'); toast(tx('Decision deleted', 'Décision supprimée'), () => change('dec/' + id, r)); };
   }
 
   // ------------------------------------------------ carte du projet
@@ -202,6 +290,7 @@
     today() {
       if (app === 'know') return article();
       if (app === 'pm') return project();
+      if (app === 'bias') return cases();
       const day = dayOf(), l = mine(), x = l.length && say(Core.shuffled(l, 'jour' + day)[0]), n = Core.due(l, db, day).length, favs = l.filter(i => fav(i.id));
       view.innerHTML = `<h1 class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>` + (x ? `
         <article class="hero" lang="${L}"><h2><a href="${url('card', x.id)}">${esc(x.title)}</a></h2>${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}<a class="btn" href="${url('card', x.id)}">Open card</a></article>
@@ -227,6 +316,7 @@
       draw();
     },
     tools() {
+      if (app === 'bias' && route()[2] === 'journal') return journal(route()[3]);
       const [, , kind, key, n] = route(), all = list(), home = back(url('tools'), 'Tools'), of = ids => ids.map(id => all.find(x => x.id === id)).filter(Boolean);
       const c = kind === 'calc' && CALCS.find(x => x.id === key), gs = app === 'bias' ? guides() : [], g = kind === 'guide' && gs.find(x => x.id === key);
       if (c) { view.innerHTML = home + `<h1>${c.title}</h1><div class="calc"></div>`; mountCalc($('.calc'), c); return; }
@@ -237,7 +327,7 @@
           : `<ul class="rows" lang="${L}">${g.list.map((q, i) => line(url('tools', 'guide', g.id, i), q[L], of(q.cards).length)).join('')}</ul>`); return;
       }
       const cs = CALCS.filter(x => x.app === app), names = [...new Set(cs.map(x => x.group || 'Calculations'))];
-      view.innerHTML = '<h1>Tools</h1><div id="res">' + (gs.length ? `<section><h2>In practice</h2><ul class="rows" lang="${L}">${gs.map(x => line(url('tools', 'guide', x.id), x[L], x.list.length)).join('')}</ul></section>` : '')
+      view.innerHTML = '<h1>Tools</h1><div id="res">' + (app === 'bias' ? `<section><h2>Journal</h2><ul class="rows">${line(url('tools', 'journal'), tx('Decision journal', 'Journal des décisions'), decisions().length || '')}</ul></section>` : '') + (gs.length ? `<section><h2>In practice</h2><ul class="rows" lang="${L}">${gs.map(x => line(url('tools', 'guide', x.id), x[L], x.list.length)).join('')}</ul></section>` : '')
         + names.map(t => `<section><h2>${t}</h2><ul class="rows">${cs.filter(x => (x.group || 'Calculations') === t).map(x => line(url('tools', 'calc', x.id), x.title)).join('')}</ul></section>`).join('') + '</div>' + (gs.length || cs.length ? '' : '<p class="empty">Your situations and questions appear here with your private cards.</p>' + hintSync());
     },
     review() {

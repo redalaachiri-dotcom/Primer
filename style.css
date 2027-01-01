@@ -239,3 +239,16 @@ label .big-f { display: block; font-size: 27px; color: var(--ink); margin: 20px 
 .steps li + li { border-top: 1px solid var(--line); } .steps input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; min-height: 0; margin: 3px 0 0; padding: 0; border: 1px solid var(--soft); border-radius: 50%; background: none; cursor: pointer; }
 .steps input:checked { background: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 4px var(--page); } .steps input:checked + span { color: var(--soft); }
 h2 #n { color: var(--soft); margin-left: 10px; }
+
+/* scénarios : un cas devant, l'explication au dos */
+.quiz .front { cursor: default; } .flip.quiz h1.date { margin: 0 0 22px; padding: 0; } .case { font: 300 25px/1.42 var(--serif); margin: 0 0 30px; }
+.opts { margin: auto 0 12px; display: grid; } .opts button { text-align: left; min-height: 50px; padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; font: 400 18px/1.35 var(--serif); color: var(--ink); white-space: normal; }
+.opts button:hover { padding-left: 8px; } .opts [aria-pressed] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+.verdict2 { margin: 0 0 14px; font-size: 15px; } .verdict2.good { color: var(--good); } .verdict2.bad { color: var(--bad); }
+.flip h3, .bit h3 { font: 400 15px/1.4 Hanken, system-ui, sans-serif; color: var(--soft); margin: 22px 0 6px; } .do { margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.5; } .do li { margin: 0 0 8px; } .do b { font-weight: 500; }
+#found { align-self: center; margin: 0; }
+/* journal */
+.due { font: inherit; color: var(--bad); } main .bit { margin-top: 34px; } .bit .body { margin-top: 0; white-space: pre-line; } .plain { margin: 0; padding: 0; list-style: none; line-height: 1.6; color: var(--ink); } .plain li { padding: 4px 0; }
+#df > section { margin-top: 64px; } #df .short { max-width: 220px; }
+@media (max-width: 860px) { .case { font-size: 21px; margin-bottom: 22px; } .opts button { font-size: 17px; } }
+.opts button { display: flex; align-items: center; justify-content: flex-start; } .back + .sub:has(+ h1) { margin: 0 0 14px; }
