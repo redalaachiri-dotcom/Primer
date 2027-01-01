@@ -1,14 +1,11 @@
 :root {
-  color-scheme: light dark;
-  --page: #f4f6f8; --card: #fff; --ink: #171c26; --soft: #586173; --line: #d9dee6; --press: #e9edf2;
-  --hi: #ffe14d; --main: #171c26; --on-main: #fff;
-  --formule: #1d57c4; --definition: #8a2f8f; --vocabulaire: #0b7155; --memo: #a04a06; --bad: #b3261e; --good: #0b7155;
+  /* sombre adouci : gris ardoise plutôt que noir, blanc cassé plutôt que blanc */
+  color-scheme: dark;
+  --page: #252b35; --card: #2f3642; --ink: #e8ebf0; --soft: #b3bccb; --line: #454f5f; --press: #3a4352;
+  --hi: #7a6614; --main: #dfe4ec; --on-main: #20262f;
+  --formule: #9dbfff; --definition: #e6a8ea; --vocabulaire: #7fdabc; --memo: #f6b985; --bad: #ffa59e; --good: #7fdabc;
   --math: 'STIX Two Text', 'Cambria Math', Cambria, 'Times New Roman', serif;
   font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --page: #12161d; --card: #1b212b; --ink: #edf0f5; --soft: #a2acbd; --line: #323b49; --press: #28303d; --hi: #776400; --main: #edf0f5; --on-main: #12161d;
-    --formule: #8db4ff; --definition: #e29be6; --vocabulaire: #6bd3b2; --memo: #f5ae74; --bad: #ff9a92; --good: #6bd3b2; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -61,7 +58,8 @@ section > h2 { margin-bottom: 10px; }
 .lang { flex: none; }
 .lang button { gap: 7px; padding: 8px 12px; }
 .lang svg { width: 17px; height: 17px; color: var(--soft); }
-#lang { position: absolute; z-index: 1; top: 30px; left: calc(100vw - 112px); }
+/* reste en haut pendant le défilement */
+#lang { position: fixed; z-index: 3; top: 30px; left: calc(100vw - 112px); }
 .top .lang { margin-left: auto; }
 
 .meta { display: flex; gap: 12px; align-items: baseline; color: var(--soft); font-size: 14px; }
@@ -131,9 +129,12 @@ dialog h2 { font-size: 24px; letter-spacing: -.015em; } dialog p + p { margin-to
 #toast span { padding-right: 10px; } #toast button { background: none; border: 0; color: inherit; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
 
+/* la place du bouton, pour qu’il ne couvre jamais le texte */
+@media (min-width: 761px) and (max-width: 1300px) { main { padding-right: 136px; } }
+
 @media (max-width: 760px) {
   body { display: block; }
-  header { position: static; height: auto; border: 0; flex-direction: row; align-items: center; padding: calc(env(safe-area-inset-top) + 12px) 18px 4px; }
+  header { position: sticky; z-index: 3; top: 0; height: auto; background: var(--page); border: 0; border-bottom: 1px solid var(--line); flex-direction: row; align-items: center; padding: calc(env(safe-area-inset-top) + 8px) 18px 8px; }
   .brand { margin: 0; font-size: 21px; }
   #lang { position: static; margin-left: 8px; }
   #add { padding: 9px 13px; }
