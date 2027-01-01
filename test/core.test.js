@@ -1,7 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
-const { Sync } = require('../sync.js'), { Calc } = require('../calc.js');
+const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
   const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
@@ -109,4 +109,12 @@ test('volets : project management, bias, hard', () => {
   const a = x => Core.areaOf({ theme: 'X', ...x });
   eq.equal(a({ theme: 'PMP cost' }), 'pm'); eq.equal(a({ theme: 'Biases · Team' }), 'bias'); eq.equal(a({ skill: 'soft', type: 'biais' }), 'bias');
   eq.equal(a({ skill: 'soft', type: 'biais', area: 'pm' }), 'pm'); eq.equal(a({ skill: 'hard', area: 'pm' }), 'hard'); eq.equal(a({ skill: 'soft' }), 'pm');
+});
+
+test('general knowledge : tirage sans répétition et texte coupé proprement', () => {
+  const titles = Know.ALL.map(x => x.title); eq.equal(new Set(titles).size, titles.length);
+  const last = Know.pick(titles.slice(1)); eq.equal(last.title, titles[0]); eq.equal(last.fresh, false); eq.equal(Know.pick(titles).fresh, true);
+  eq.equal(Know.cut('A bridge ( ; ) is a structure.'), 'A bridge ( is a structure.'.replace(' (', ''));
+  const long = 'The bridge was built by J. R. Smith in the city. '.repeat(30), c = Know.cut(long); eq.ok(c.length <= 620 && c.endsWith('in the city.'));
+  eq.equal(Core.areaOf({ skill: 'soft', area: 'know', theme: 'Space' }), 'know');
 });

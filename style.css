@@ -202,3 +202,5 @@ label .big-f { display: block; font-size: 27px; color: var(--ink); margin: 20px 
   #side:not(:empty) + main { padding-top: 96px; }
 }
 @media (max-width: 860px) { #side { padding-inline: var(--edge); } }
+@media (max-width: 860px) { #side { flex-wrap: wrap; gap: 0 14px; } #side a { font-size: 15px; } }
+.source a { color: inherit; } .hero + .empty { margin-top: 40px; }

@@ -2,7 +2,7 @@
 (() => {
   const { esc, formula, dayOf } = Core, $ = (s, r = document) => r.querySelector(s);
   const TYPES = { formule: 'Formula', definition: 'Definition', vocabulaire: 'Vocabulary', memo: 'Memo', biais: 'Bias or law' };
-  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app', SOFT = 'primer.soft';
+  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app', SOFT = 'primer.soft', FACTS = 'primer.facts';
   const view = $('#view'), sheet = $('#sheet');
 
   // ------------------------------------------------ données sur l'appareil
@@ -64,9 +64,9 @@
   // une saisie en cours n'est jamais effacée par l'arrivée de données
   const refresh = () => { if (!sheet.open && !document.activeElement?.matches('input, select, textarea') && !route().includes('go')) { const y = scrollY; render(); scrollTo(0, y); } };
 
-  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a deux volets. Adresse : #/<pm|bias|hard>/<section>/…
-  const NAMES = { pm: 'Project Management', bias: 'Bias', hard: 'Hard skills' }, isSoft = k => k === 'pm' || k === 'bias';
-  const softHome = () => read(SOFT) === 'bias' ? 'bias' : 'pm'; // le dernier volet ouvert
+  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a trois volets. Adresse : #/<pm|bias|know|hard>/<section>/…
+  const NAMES = { pm: 'Project Management', bias: 'Bias', know: 'General knowledge', hard: 'Hard skills' }, SOFTS = ['pm', 'bias', 'know'], isSoft = k => SOFTS.includes(k);
+  const softHome = () => isSoft(read(SOFT)) ? read(SOFT) : 'pm'; // le dernier volet ouvert
   const route = () => location.hash.slice(2).split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
   let app = read(APP) === 'soft' ? softHome() : Object.hasOwn(NAMES, read(APP)) ? read(APP) : '';
   const section = () => route()[1] || 'today', url = (...p) => '#/' + [app, ...p].map(encodeURIComponent).join('/');
@@ -119,9 +119,45 @@
   const known = x => (db.rec['rev/' + x.id]?.v?.n || 0) >= 3;
   const hintSync = () => cfg ? '' : `<section class="connect"><p>${app === 'bias' ? 'Your private cards appear here once this device is connected.' : 'Connect this device to keep your cards in sync.'}</p><button data-sync class="btn">Connect</button></section>`;
 
+  // ------------------------------------------------ general knowledge : un article au hasard, à l'ouverture puis toutes les 15 minutes
+  let facts = read(FACTS); facts = { seen: Array.isArray(facts?.seen) ? facts.seen : [], past: Array.isArray(facts?.past) ? facts.past : [] };
+  let fact = null, factAt = 0, factOld = false, hunting = false;
+  const onArticle = () => app === 'know' && section() === 'today';
+  async function hunt() {
+    if (hunting) return; hunting = true; if (onArticle()) article();
+    let got = null;
+    try {
+      for (let i = 0; i < 3 && !got; i++) {
+        const t = Know.pick(facts.seen); if (t.fresh) facts.seen = [];
+        got = await Know.get(t); facts.seen.push(t.title);
+      }
+    } catch {}
+    factOld = !got;
+    if (got) facts.past = [got, ...facts.past.filter(x => x.id !== got.id)].slice(0, 20);
+    else { const l = facts.past.filter(x => x.id !== fact?.id); got = l[Math.floor(Math.random() * l.length)] || fact; } // hors connexion : un article déjà lu
+    try { localStorage.setItem(FACTS, JSON.stringify(facts)); } catch {}
+    fact = got; factAt = Date.now(); hunting = false; if (onArticle() && !sheet.open) article();
+  }
+  const stale = () => Date.now() - factAt >= Know.EVERY;
+  const tick = () => { if (onArticle() && !document.hidden && !sheet.open && stale()) hunt(); };
+  const wiki = u => /^https:\/\/(en|fr)\.wikipedia\.org\/wiki\//.test(u || '') ? `<p class="source"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${tx('Read on Wikipedia', 'Lire sur Wikipédia')}</a> · CC BY-SA</p>` : '';
+  function article() {
+    if (!hunting && stale()) { hunt(); return; }
+    if (!fact) { view.innerHTML = hunting ? '<p class="empty" role="status">Looking for an article…</p>' : '<p class="empty">Wikipedia cannot be reached. Check your connection.</p><div class="acts"><button class="main" id="next">Try again</button></div>'; }
+    else {
+      const x = say(fact), kept = list().some(i => i.id === fact.id);
+      view.innerHTML = `<h1 class="date">${esc(fact.theme)}</h1><article class="hero" lang="${fact[L] ? L : 'en'}"><h2>${esc(x.title)}</h2><p class="body">${esc(x.body)}</p>${wiki(x.url)}</article>
+        ${factOld ? '<p class="empty">Wikipedia cannot be reached. This is an article you have already seen.</p>' : ''}
+        <div class="acts"><button class="main" id="next"${hunting ? ' disabled' : ''}>${hunting ? 'Loading…' : 'Another one'}</button>${kept ? `<a class="btn" href="${url('card', fact.id)}">Kept. Open card</a>` : '<button id="keep">Keep</button>'}</div>`;
+      if (!kept) $('#keep').onclick = () => { change('item/' + fact.id, fact); article(); toast('Kept in your library'); };
+    }
+    if ($('#next')) $('#next').onclick = async () => { scrollTo(0, 0); await hunt(); $('#next')?.focus({ preventScroll: true }); };
+  }
+
   // ------------------------------------------------ pages
   const PAGES = {
     today() {
+      if (app === 'know') return article();
       const day = dayOf(), l = mine(), x = l.length && say(Core.shuffled(l, 'jour' + day)[0]), n = Core.due(l, db, day).length, favs = l.filter(i => fav(i.id));
       view.innerHTML = `<h1 class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>` + (x ? `
         <article class="hero" lang="${L}"><h2><a href="${url('card', x.id)}">${esc(x.title)}</a></h2>${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}<a class="btn" href="${url('card', x.id)}">Open card</a></article>
@@ -141,7 +177,7 @@
           $('#res').innerHTML = (r.length ? rows(r) : '<p class="empty">No card matches. Try another word, or add it.</p>') + (far.length ? `<div class="far">${far.map(([k, n]) => `<a class="btn" href="#/${k}/library">${n} more in ${NAMES[k]} →</a>`).join('')}</div>` : ''); return;
         }
         const by = new Map(); for (const t of new Set(l.map(x => x.theme))) { const c = Core.topic(t); by.set(c.group, [...(by.get(c.group) || []), [c.name, t]]); }
-        $('#res').innerHTML = [...by].sort((a, b) => a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0], 'en')).map(([name, ts]) => `<section><h2>${esc(by.size > 1 ? name || 'Other' : 'Topics')}</h2><ul class="rows">${ts.sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, t]) => line(url('library', t), n, l.filter(x => x.theme === t).length)).join('')}</ul></section>`).join('') || '<p class="empty">No cards yet. Add the first one.</p>';
+        $('#res').innerHTML = [...by].sort((a, b) => a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0], 'en')).map(([name, ts]) => `<section><h2>${esc(by.size > 1 ? name || 'Other' : 'Topics')}</h2><ul class="rows">${ts.sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, t]) => line(url('library', t), n, l.filter(x => x.theme === t).length)).join('')}</ul></section>`).join('') || `<p class="empty">${app === 'know' ? 'Nothing kept yet. Tap Keep under an article to find it here.' : 'No cards yet. Add the first one.'}</p>`;
       };
       $('#q').oninput = e => { F.q = e.target.value; draw(); };
       draw();
@@ -191,7 +227,7 @@
         ${c ? '<section class="calc"><h2>Calculate</h2><div class="mount"></div></section>' : ''}<div lang="${L}">${tips(x)}</div>${field(raw)}
         ${nb.length ? `<section><h2>Related</h2>${rows(nb)}</section>` : ''}
         <section><h2><label for="note">My notes</label></h2><textarea id="note" rows="2" placeholder="Write what you want to remember">${esc(note)}</textarea></section>
-        ${src ? `<p class="source" lang="fr">${esc(src)}</p>` : ''}
+        ${src ? `<p class="source" lang="fr">${esc(src)}</p>` : ''}${wiki(x.url)}
         <div class="acts"><button id="fv">${fav(id) ? 'Remove favourite' : 'Add to favourites'}</button><button id="ed">Edit</button><button id="rm" class="danger">Delete</button></div>`;
       if (c) mountCalc($('.mount'), c);
       const t = $('#note'), fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; let wait;
@@ -208,7 +244,7 @@
   function door() {
     document.body.dataset.app = 'door';
     const door = (k, t, n) => `<a href="#/${k}/today"><b>${t}</b><span>${n} cards</span></a>`;
-    view.innerHTML = `<h1 class="date">Primer</h1><div class="doors">${door(softHome(), 'Soft skills', inArea('pm').length + inArea('bias').length)}${door('hard', 'Hard skills', inArea('hard').length)}</div>`;
+    view.innerHTML = `<h1 class="date">Primer</h1><div class="doors">${door(softHome(), 'Soft skills', SOFTS.reduce((n, k) => n + inArea(k).length, 0))}${door('hard', 'Hard skills', inArea('hard').length)}</div>`;
   }
   function render() {
     leave?.(); leave = null;
@@ -217,13 +253,14 @@
     if (Object.hasOwn(NAMES, a)) { if (a !== app) { app = a; asked = ''; } try { localStorage.setItem(APP, JSON.stringify(app)); if (isSoft(app)) localStorage.setItem(SOFT, JSON.stringify(app)); } catch {} }
     else if (app && a !== 'door') { history.replaceState(null, '', url('today')); }
     else { door(); return; }
+    if (app === 'know' && section() === 'tools') { history.replaceState(null, '', url('today')); hash = location.hash; } // pas d'outils ici
     document.body.dataset.app = isSoft(app) ? 'soft' : 'hard'; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
     const s = Object.hasOwn(PAGES, section()) ? section() : 'today'; PAGES[s]();
     const here = s === 'card' ? 'library' : s;
-    $('nav').innerHTML = [['today', 'Today'], ['library', 'Library'], ['tools', 'Tools'], ['review', 'Review']].map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+    $('nav').innerHTML = [['today', 'Today'], ['library', 'Library'], ['tools', 'Tools'], ['review', 'Review']].filter(([k]) => app !== 'know' || k !== 'tools').map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
     // l'autre app s'ouvre à la même rubrique
     $('#apps').innerHTML = [[isSoft(app) ? app : softHome(), 'Soft'], ['hard', 'Hard']].map(([k, t]) => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${t} skills">${t}</a>`).join('');
-    $('#side').innerHTML = isSoft(app) ? ['pm', 'bias'].map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';
+    $('#side').innerHTML = isSoft(app) ? SOFTS.map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';
   }
 
   // ------------------------------------------------ saisie et synchro : dans un panneau
@@ -293,7 +330,8 @@
   addEventListener('online', sync);
   addEventListener('pagehide', () => leave?.());
   let shown = dayOf();
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { leave?.(); return; } if (dayOf() !== shown) { shown = dayOf(); refresh(); } sync(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { leave?.(); return; } if (dayOf() !== shown) { shown = dayOf(); refresh(); } tick(); sync(); });
+  setInterval(tick, 15e3);
   setInterval(() => { if (!document.hidden) sync(); }, 60e3);
   render(); paint(); sync();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
