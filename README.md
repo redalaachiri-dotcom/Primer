@@ -1,1 +1,12 @@
-# Primer
+# Repères
+
+Fiches du quotidien : formules, définitions, vocabulaire et mémos. App web installable, utilisable hors connexion, synchronisée entre appareils.
+
+- `content.js` : fiches de départ
+- `core.js` : fusion, révision espacée, recherche, formules, calculs
+- `sync.js` : synchronisation avec `reperes.json` dans un dépôt GitHub privé
+- `app.js`, `style.css` : interface
+
+Aucune donnée personnelle ni clé ne doit être ajoutée à ce dépôt : elles vont dans le dépôt privé de données.
+
+Tests : `node --test test/*.test.js`. Essai local : `python3 -m http.server`, puis http://localhost:8000.

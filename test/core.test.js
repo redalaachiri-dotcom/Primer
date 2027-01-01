@@ -1,0 +1,79 @@
+const test = require('node:test'), eq = require('node:assert/strict');
+const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
+global.Core = Core;
+const { Sync } = require('../sync.js');
+
+test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
+  const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
+  const b = Core.put(Core.put(Core.empty(), 'item/x', null, 20), 'item/z', { title: 'Z' }, 5);
+  eq.equal(Core.text(Core.merge(a, b)), Core.text(Core.merge(b, a)));
+  eq.equal(Core.merge(a, b).rec['item/x'].v, null);
+  eq.equal(Object.keys(Core.merge(a, b).rec).length, 3);
+});
+test('modifier après une horloge en avance gagne quand même', () => {
+  const a = Core.put(Core.empty(), 'item/x', 1, 1000);
+  eq.equal(Core.merge(a, Core.put(a, 'item/x', 2, 10)).rec['item/x'].v, 2);
+});
+test('fiches de départ modifiées et supprimées', () => {
+  let d = Core.put(Core.empty(), 'item/s-cpi', { title: 'Moi' }); d = Core.put(d, 'item/s-spi', null);
+  const l = Core.items(SEEDS, d);
+  eq.equal(l.find(x => x.id === 's-cpi').title, 'Moi'); eq.ok(!l.some(x => x.id === 's-spi'));
+});
+test('révision', () => {
+  const r1 = Core.grade(undefined, true, '2026-12-31'); eq.deepEqual(r1, { n: 1, due: '2027-01-01', first: '2026-12-31' });
+  eq.equal(Core.grade(r1, true, '2027-01-01').due, '2027-01-04');
+  eq.deepEqual(Core.grade(r1, false, '2027-01-01'), { n: 0, due: '2027-01-01', first: '2026-12-31' });
+  const l = Object.values(SEEDS); let d = Core.empty();
+  eq.equal(Core.due(l, d, '2027-01-01').length, 10);
+  for (const x of Core.due(l, d, '2027-01-01')) d = Core.put(d, 'rev/' + x.id, Core.grade(null, true, '2027-01-01'));
+  eq.equal(Core.due(l, d, '2027-01-01').length, 0); eq.equal(Core.due(l, d, '2027-01-02').length, 20);
+});
+test('recherche sans accents, sigle en premier', () => {
+  const l = Object.values(SEEDS);
+  eq.equal(Core.search(l, 'cpi')[0].id, 's-cpi'); eq.ok(Core.search(l, 'ecart cout').some(x => x.id === 's-cv'));
+  eq.equal(Core.search(l, 'zzzz').length, 0);
+});
+test('formules : fractions et texte échappé', () => {
+  const t = s => Core.formula(s).replace(/<[^>]+>/g, '');
+  eq.match(Core.formula('CPI = EV / AC'), /class="fr"/); eq.equal(t('E = (O + 4M + P) / 6'), 'E=O+4M+P6');
+  eq.equal(t('EAC = AC + (BAC − EV)'), 'EAC=AC+(BAC−EV)'); eq.ok(!Core.formula('<img src=x>').includes('<img'));
+  for (const s of ['(', ')', '/', 'a /', '((a) / b', '']) Core.formula(s);
+});
+test('calculs', () => {
+  const r = Core.evm({ bac: 100000, pv: 50000, ev: 40000, ac: 50000 });
+  eq.deepEqual([r.cv, r.sv, r.cpi, r.spi, r.eac, r.etc, r.vac, r.tcpi], [-10000, -10000, .8, .8, 125000, 75000, -25000, 1.2]);
+  eq.equal(Core.evm({ bac: 1, pv: 0, ev: 0, ac: 0 }).cpi, null);
+  eq.equal(Core.pert({ o: 4, m: 6, p: 14 }).e, 7); eq.equal(Core.number('1 234,5'), 1234.5); eq.equal(Core.number(''), null);
+});
+
+// faux GitHub, avec conflit d'écriture
+function hub() {
+  const h = { text: null, n: 0, before: null, puts: 0 };
+  h.fetch = async (u, o = {}) => {
+    const R = (b, s = 200) => new Response(b, { status: s });
+    if (o.method === 'PUT') {
+      h.before?.(); h.before = null;
+      const b = JSON.parse(o.body); if ((b.sha || null) !== (h.text === null ? null : String(h.n))) return R('{}', 409);
+      h.text = Buffer.from(b.content, 'base64').toString(); h.n++; h.puts++; return R('{}');
+    }
+    if (u.includes('/git/blobs/')) return R(h.text);
+    if (u.includes('/contents/')) return h.text === null ? R('{}', 404) : R(JSON.stringify({ sha: String(h.n) }));
+    return R('{"private":true}');
+  };
+  return h;
+}
+const store = d => ({ get: () => d, set: x => { d = x; } });
+test('deux appareils convergent, même en écrivant en même temps', async () => {
+  const h = hub(), go = s => Sync.run(new Sync.Remote({ repo: 'a/b', token: 't' }, h.fetch), s, async () => {});
+  const tel = store(Core.put(Core.empty(), 'item/a', { title: 'Téléphone é €' })), ordi = store(Core.put(Core.empty(), 'item/b', { title: 'Ordi' }));
+  await go(tel);
+  h.before = () => { h.text = Core.text(Core.merge(JSON.parse(h.text), Core.put(Core.empty(), 'item/c', { title: 'Tiers' }))); h.n++; };
+  await go(ordi); await go(tel);
+  eq.equal(Core.text(tel.get()), Core.text(ordi.get())); eq.equal(Object.keys(tel.get().rec).length, 3);
+  const p = h.puts; await go(tel); eq.equal(h.puts, p);
+});
+test('un fichier illisible n’est jamais remplacé', async () => {
+  const h = hub(); h.text = 'cassé';
+  await eq.rejects(Sync.run(new Sync.Remote({ repo: 'a/b', token: 't' }, h.fetch), store(Core.empty())), /illisible/);
+  eq.equal(h.text, 'cassé');
+});
