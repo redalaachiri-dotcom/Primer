@@ -29,6 +29,19 @@
       if (!Core.isData(data)) throw new SyncError(-1, `${FILE} is unreadable: nothing was replaced`);
       return { sha: f.sha, data };
     }
+    // les paquets de fiches, dossier packs/ ; seuls ceux qui ont changé sont téléchargés
+    async packs(known) {
+      let files;
+      try { files = await (await this.req('/contents/packs')).json(); } catch (e) { if (e.status === 404) return {}; throw e; }
+      const out = {};
+      for (const f of files.filter(f => f.type === 'file' && f.name.endsWith('.json'))) {
+        if (known[f.name]?.sha === f.sha) { out[f.name] = known[f.name]; continue; }
+        let pack; try { pack = JSON.parse(await (await this.req(`/git/blobs/${f.sha}`, {}, 'application/vnd.github.raw')).text()); } catch (e) { if (e instanceof SyncError) throw e; }
+        if (!Core.isPack(pack)) throw new SyncError(-1, `packs/${f.name} is unreadable`);
+        out[f.name] = { sha: f.sha, pack };
+      }
+      return out;
+    }
     async write(data, sha) {
       const bytes = new TextEncoder().encode(Core.text(data));
       let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));

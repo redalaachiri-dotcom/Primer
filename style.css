@@ -93,9 +93,29 @@ li:last-child .row { border: 0; }
 #q { font: 300 27px/1.3 var(--serif); padding: 10px 0 14px; }
 .filters { display: grid; gap: 14px; }
 .refine { display: flex; justify-content: space-between; gap: 28px; align-items: center; margin-bottom: 76px; }
-.refine select { width: auto; border: 0; color: var(--soft); cursor: pointer; text-align: right; text-align-last: right; } .refine select:hover { color: var(--ink); }
 .chips { display: flex; gap: 24px; }
 .chips [aria-pressed=true] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+
+/* soft et hard : deux titres, le choisi en clair */
+.tabs { display: flex; gap: 44px; flex-wrap: wrap; }
+.tabs a { color: #747a84; text-decoration: none; transition: color .15s; } .tabs a:hover, .tabs a[aria-current] { color: var(--ink); }
+a.row { text-decoration: none; } a.row .d { text-align: right; } a.row { grid-template-columns: minmax(0, 1fr) auto; }
+#res section > h2 { font: 400 15px/1.5 Hanken, system-ui, sans-serif; letter-spacing: 0; color: var(--soft); margin-bottom: 6px; }
+.back { margin-bottom: 22px; } .hint { margin-top: 44px; max-width: 46ch; }
+.ask { list-style: none; margin: 0; padding: 0; counter-reset: q; }
+.ask li { counter-increment: q; display: grid; grid-template-columns: 56px 1fr; padding: 24px 0; }
+.ask li::before { content: counter(q); font: 300 25px/1.35 var(--serif); color: var(--soft); }
+.ask p { font: 300 25px/1.35 var(--serif); } .ask div { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 26px; }
+
+/* fiche complète : parades, cas de chantier, réflexes */
+h3 { font: 300 25px/1.3 var(--serif); margin: 0 0 18px; }
+.pairs, .cases { margin-top: 56px; }
+.pairs div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; padding: 9px 0; }
+.pairs dd { color: var(--soft); }
+.cases table { width: 100%; border-collapse: collapse; text-align: left; font-size: 16px; line-height: 1.45; }
+.cases th { font-weight: 400; color: var(--soft); font-size: 15px; } .cases th, .cases td { padding: 11px 18px 11px 0; vertical-align: top; width: 33%; }
+.cases td + td { color: var(--soft); } .cases tr + tr { border-top: 1px solid var(--line); }
+.source { margin-top: 44px; color: var(--soft); font-size: 15px; }
 
 /* révision */
 .card { min-height: 300px; }
@@ -144,7 +164,12 @@ label .big-f { display: block; font-size: 27px; color: var(--ink); margin: 20px 
   .big-f { font-size: 26px; margin: 34px 0 30px; } .body { font-size: 18px; margin-top: 24px; }
   .row { grid-template-columns: 1fr; gap: 6px; padding: 17px 0; }
   #q { font-size: 24px; }
-  .refine { display: block; margin-bottom: 56px; } .refine select { text-align: left; text-align-last: left; }
+  .refine { display: block; margin-bottom: 56px; }
+  .tabs { gap: 24px; font-size: 32px; justify-content: space-between; }
+  a.row { grid-template-columns: minmax(0, 1fr) auto; gap: 20px; }
+  .ask li { grid-template-columns: 38px 1fr; } .ask p, .ask li::before { font-size: 22px; }
+  .pairs div { grid-template-columns: 1fr; gap: 0; padding: 10px 0; } .pairs, .cases { margin-top: 46px; }
+  .cases table { font-size: 15px; } .cases th, .cases td { padding-right: 12px; }
   .chips { overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--edge) * -1); padding-inline: var(--edge); } .chips button { flex: none; }
   .count { margin: -32px 0 40px; } .card { min-height: 260px; }
   .in, .out { grid-template-columns: 1fr 1fr; gap: 32px 28px; } .in.three { gap: 20px; }

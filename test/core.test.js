@@ -78,6 +78,18 @@ test('deux appareils convergent, même en écrivant en même temps', async () =>
   eq.equal(Core.text(tel.get()), Core.text(ordi.get())); eq.equal(Object.keys(tel.get().rec).length, 3);
   const p = h.puts; await go(tel); eq.equal(h.puts, p);
 });
+const PACK = { v: 1, items: [{ id: 'b-X', code: 'X01', type: 'biais', skill: 'soft', theme: 'Biases · Team', fr: { title: 'Essai', tips: [['Mot', 'parade unique']] } }], guides: [{ id: 'g', list: [{ cards: ['b-X'] }] }] };
+test('paquets privés : lus une fois, refusés si illisibles, absents sans erreur', async () => {
+  let n = 0, files = [{ type: 'file', name: 'a.json', sha: '1' }], body = JSON.stringify(PACK);
+  const r = new Sync.Remote({ repo: 'a/b', token: 't' }, async u => u.includes('/blobs/') ? (n++, new Response(body)) : files ? new Response(JSON.stringify(files)) : new Response('{}', { status: 404 }));
+  const p = await r.packs({}); eq.equal(p['a.json'].pack.items.length, 1); await r.packs(p); eq.equal(n, 1);
+  body = '{"v":1}'; await eq.rejects(r.packs({}), /unreadable/); files = null; eq.deepEqual(await r.packs(p), {});
+  const l = Core.items({ 'b-X': PACK.items[0] }, Core.empty()); eq.equal(Core.search(l, 'parade').length, 1); eq.equal(Core.search(l, 'x01').length, 1);
+});
+test('soft et hard, thèmes', () => {
+  eq.equal(SEEDS['s-cpi'].skill, 'soft'); eq.equal(SEEDS['s-trois'].skill, 'hard'); eq.equal(Core.skillOf({ theme: 'Excel' }), 'hard'); eq.equal(Core.skillOf({ theme: 'PMP cost' }), 'soft');
+  eq.deepEqual(Core.topic('PMP cost'), { group: 'PMP', name: 'Cost' }); eq.deepEqual(Core.topic('Biases · Team'), { group: 'Biases and laws', name: 'Team' }); eq.deepEqual(Core.topic('Excel'), { group: '', name: 'Excel' });
+});
 test('un fichier illisible n’est jamais remplacé', async () => {
   const h = hub(); h.text = 'cassé';
   await eq.rejects(Sync.run(new Sync.Remote({ repo: 'a/b', token: 't' }, h.fetch), store(Core.empty())), /unreadable/);

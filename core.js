@@ -24,6 +24,13 @@
     return Object.values(all);
   }
   // une fiche dans la langue choisie ; pas encore traduite, elle s'affiche dans l'autre
+  // soft ou hard : écrit sur la fiche, sinon déduit du thème
+  const skillOf = x => x.skill || (/^(PMP|Biases)\b/.test(x.theme) ? 'soft' : 'hard');
+  // « PMP cost » : groupe PMP, sujet Cost ; « Biases · Team » : groupe Biases and laws, sujet Team
+  const topic = t => { const m = /^(PMP|Biases)\b[ ·]*(.+)$/.exec(t), n = m ? m[2] : t; return { group: m ? (m[1] === 'PMP' ? 'PMP' : 'Biases and laws') : '', name: n[0].toUpperCase() + n.slice(1) }; };
+  // un paquet de fiches du dépôt privé : lu, jamais modifié par l'app
+  const isPack = p => !!p && p.v === 1 && Array.isArray(p.items) && p.items.every(x => x && /^[\w-]+$/.test(x.id) && typeof x.theme === 'string' && (x.en?.title || x.fr?.title)) &&
+    (!p.guides || (Array.isArray(p.guides) && p.guides.every(g => g && /^[\w-]+$/.test(g.id) && Array.isArray(g.list) && g.list.every(i => Array.isArray(i.cards)))));
   const inLang = (x, l) => ({ title: '', sub: '', formula: '', body: '', example: '', ...(x[l] || x[l === 'en' ? 'fr' : 'en']), id: x.id, type: x.type, theme: x.theme });
 
   // ---- jours et révision
@@ -52,7 +59,7 @@
     const words = plain(q).split(/\s+/).filter(Boolean);
     if (!words.length) return list;
     // dans les deux langues, quelle que soit celle affichée
-    const score = x => { const l = [x.en, x.fr].filter(Boolean), h = plain(l.map(y => y.title + ' ' + y.sub).join(' ')), all = h + ' ' + plain(l.map(y => [y.body, y.formula, y.example].join(' ')).join(' ') + ' ' + x.theme);
+    const score = x => { const l = [x.en, x.fr].filter(Boolean), h = plain(l.map(y => y.title + ' ' + y.sub).join(' ')), all = h + ' ' + plain(l.map(y => [y.body, y.formula, y.example, ...[y.tips, y.cases, y.reflex].flat(3)].join(' ')).join(' ') + ' ' + x.theme + ' ' + (x.code || ''));
       return words.every(w => all.includes(w)) ? words.filter(w => h.split(/[\s,]+/).includes(w)).length * 2 + words.filter(w => h.includes(w)).length : -1; };
     return list.map(x => [score(x), x]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   }
@@ -93,5 +100,5 @@
   const pert = ({ o, m, p }) => ({ e: (o + 4 * m + p) / 6, sd: (p - o) / 6, tri: (o + m + p) / 3 });
   const number = s => { let t = String(s).replace(/[\s\u202f\u00a0]/g, ''); t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.'); return t && Number.isFinite(+t) ? +t : null; };
 
-  Object.assign(root, { Core: { inLang, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
+  Object.assign(root, { Core: { inLang, skillOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
 })(typeof window === 'undefined' ? module.exports : window);

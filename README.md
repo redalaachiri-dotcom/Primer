@@ -4,7 +4,7 @@ Fiches du quotidien : formules, définitions, vocabulaire et mémos. App web ins
 
 - `content.js` : fiches de départ
 - `core.js` : fusion, révision espacée, recherche, formules, calculs
-- `sync.js` : synchronisation avec `primer.json` dans un dépôt GitHub privé
+- `sync.js` : synchronisation avec un dépôt GitHub privé : `primer.json` (modifications et progression) et `packs/*.json` (fiches fournies, en lecture seule)
 - `app.js`, `style.css` : interface
 
 Aucune donnée personnelle ni clé ne doit être ajoutée à ce dépôt : elles vont dans le dépôt privé de données.

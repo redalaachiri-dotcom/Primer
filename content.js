@@ -3,7 +3,7 @@
 (root => {
   const S = [];
   const add = (theme, type, rows) => rows.forEach(([id, title, sub, body, formula = '', example = '']) =>
-    S.push({ id, theme, type, fr: { title, sub, body, formula, example } }));
+    S.push({ id, skill: theme.startsWith('PMP') ? 'soft' : 'hard', theme, type, fr: { title, sub, body, formula, example } }));
 
   add('PMP basics', 'definition', [
     ['projet', 'Projet', 'Project', 'Effort temporaire entrepris pour créer un produit, un service ou un résultat unique. Il a un début et une fin, contrairement aux opérations courantes.'],
