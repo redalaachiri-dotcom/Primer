@@ -15,9 +15,14 @@ test('modifier après une horloge en avance gagne quand même', () => {
   eq.equal(Core.merge(a, Core.put(a, 'item/x', 2, 10)).rec['item/x'].v, 2);
 });
 test('fiches de départ modifiées et supprimées', () => {
-  let d = Core.put(Core.empty(), 'item/s-cpi', { title: 'Moi' }); d = Core.put(d, 'item/s-spi', null);
+  let d = Core.put(Core.empty(), 'item/s-cpi', { en: { title: 'Moi' } }); d = Core.put(d, 'item/s-spi', null);
   const l = Core.items(SEEDS, d);
-  eq.equal(l.find(x => x.id === 's-cpi').title, 'Moi'); eq.ok(!l.some(x => x.id === 's-spi'));
+  eq.equal(l.find(x => x.id === 's-cpi').en.title, 'Moi'); eq.ok(!l.some(x => x.id === 's-spi'));
+});
+test('deux langues : repli sur l’autre, même structure partout', () => {
+  eq.equal(Core.inLang(SEEDS['s-cv'], 'en').title, 'Cost variance'); eq.equal(Core.inLang(SEEDS['s-cv'], 'fr').title, 'Écart de coût');
+  eq.equal(Core.inLang({ id: 'a', type: 'memo', theme: 'T', fr: { title: 'Seul' } }, 'en').title, 'Seul');
+  for (const x of Object.values(SEEDS)) for (const k of ['body', 'formula', 'example']) eq.equal(!!x.en[k], !!x.fr[k], x.id + ' ' + k);
 });
 test('révision', () => {
   const r1 = Core.grade(undefined, true, '2026-12-31'); eq.deepEqual(r1, { n: 1, due: '2027-01-01', first: '2026-12-31' });
@@ -44,6 +49,7 @@ test('calculs', () => {
   eq.deepEqual([r.cv, r.sv, r.cpi, r.spi, r.eac, r.etc, r.vac, r.tcpi], [-10000, -10000, .8, .8, 125000, 75000, -25000, 1.2]);
   eq.equal(Core.evm({ bac: 1, pv: 0, ev: 0, ac: 0 }).cpi, null);
   eq.equal(Core.pert({ o: 4, m: 6, p: 14 }).e, 7); eq.equal(Core.number('1 234,5'), 1234.5); eq.equal(Core.number(''), null);
+  eq.equal(Core.number('100,000'), 100000); eq.equal(Core.number('1,234.5'), 1234.5); eq.equal(Core.number('0,125'), .125); eq.equal(Core.number('12,5'), 12.5);
 });
 
 // faux GitHub, avec conflit d'écriture
@@ -74,6 +80,6 @@ test('deux appareils convergent, même en écrivant en même temps', async () =>
 });
 test('un fichier illisible n’est jamais remplacé', async () => {
   const h = hub(); h.text = 'cassé';
-  await eq.rejects(Sync.run(new Sync.Remote({ repo: 'a/b', token: 't' }, h.fetch), store(Core.empty())), /illisible/);
+  await eq.rejects(Sync.run(new Sync.Remote({ repo: 'a/b', token: 't' }, h.fetch), store(Core.empty())), /unreadable/);
   eq.equal(h.text, 'cassé');
 });

@@ -1,5 +1,5 @@
 // L'app s'ouvre aussi hors connexion : réseau d'abord, copie gardée sinon. Les données GitHub ne passent pas par ici.
-const CACHE = 'reperes-1', FILES = ['./', 'style.css', 'content.js', 'core.js', 'sync.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
+const CACHE = 'reperes-2', FILES = ['./', 'style.css', 'content.js', 'core.js', 'sync.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('reperes-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -19,10 +19,12 @@
     const all = { ...seeds };
     for (const [k, r] of Object.entries(d.rec)) if (k.startsWith('item/')) {
       const id = k.slice(5);
-      if (r.v) all[id] = { ...r.v, id }; else delete all[id];
+      if (r.v) all[id] = r.v.en || r.v.fr ? { ...r.v, id } : { id, type: r.v.type, theme: r.v.theme, fr: r.v }; else delete all[id];
     }
     return Object.values(all);
   }
+  // une fiche dans la langue choisie ; pas encore traduite, elle s'affiche dans l'autre
+  const inLang = (x, l) => ({ title: '', sub: '', formula: '', body: '', example: '', ...(x[l] || x[l === 'en' ? 'fr' : 'en']), id: x.id, type: x.type, theme: x.theme });
 
   // ---- jours et révision
   const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -49,7 +51,8 @@
   function search(list, q) {
     const words = plain(q).split(/\s+/).filter(Boolean);
     if (!words.length) return list;
-    const score = x => { const h = plain(x.title + ' ' + x.sub), all = h + ' ' + plain([x.body, x.formula, x.example, x.theme].join(' '));
+    // dans les deux langues, quelle que soit celle affichée
+    const score = x => { const l = [x.en, x.fr].filter(Boolean), h = plain(l.map(y => y.title + ' ' + y.sub).join(' ')), all = h + ' ' + plain(l.map(y => [y.body, y.formula, y.example].join(' ')).join(' ') + ' ' + x.theme);
       return words.every(w => all.includes(w)) ? words.filter(w => h.split(/[\s,]+/).includes(w)).length * 2 + words.filter(w => h.includes(w)).length : -1; };
     return list.map(x => [score(x), x]).filter(x => x[0] >= 0).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   }
@@ -88,7 +91,7 @@
     return { cv: ev - ac, sv: ev - pv, cpi, spi: div(ev, pv), eac, etc: eac == null ? null : eac - ac, vac: eac == null ? null : bac - eac, tcpi: bac > ac ? (bac - ev) / (bac - ac) : null };
   }
   const pert = ({ o, m, p }) => ({ e: (o + 4 * m + p) / 6, sd: (p - o) / 6, tri: (o + m + p) / 3 });
-  const number = s => { const t = String(s).replace(/[\s\u202f\u00a0]/g, '').replace(',', '.'); return t && Number.isFinite(+t) ? +t : null; };
+  const number = s => { let t = String(s).replace(/[\s\u202f\u00a0]/g, ''); t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.'); return t && Number.isFinite(+t) ? +t : null; };
 
-  Object.assign(root, { Core: { empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
+  Object.assign(root, { Core: { inLang, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
 })(typeof window === 'undefined' ? module.exports : window);

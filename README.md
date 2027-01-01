@@ -1,6 +1,6 @@
 # Repères
 
-Fiches du quotidien : formules, définitions, vocabulaire et mémos. App web installable, utilisable hors connexion, synchronisée entre appareils.
+Fiches du quotidien : formules, définitions, vocabulaire et mémos. App web installable, utilisable hors connexion, synchronisée entre appareils. Interface en anglais ; contenu des fiches en anglais ou en français (bouton EN | FR).
 
 - `content.js` : fiches de départ
 - `core.js` : fusion, révision espacée, recherche, formules, calculs
