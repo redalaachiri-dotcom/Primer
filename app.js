@@ -2,7 +2,7 @@
 (() => {
   const { esc, formula, dayOf } = Core, $ = (s, r = document) => r.querySelector(s);
   const TYPES = { formule: 'Formula', definition: 'Definition', vocabulaire: 'Vocabulary', memo: 'Memo', biais: 'Bias or law' };
-  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app';
+  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app', SOFT = 'primer.soft';
   const view = $('#view'), sheet = $('#sheet');
 
   // ------------------------------------------------ données sur l'appareil
@@ -64,13 +64,14 @@
   // une saisie en cours n'est jamais effacée par l'arrivée de données
   const refresh = () => { if (!sheet.open && !document.activeElement?.matches('input, select, textarea') && !route().includes('go')) { const y = scrollY; render(); scrollTo(0, y); } };
 
-  // ------------------------------------------------ deux apps, une adresse : #/<soft|hard>/<section>/…
-  const NAMES = { soft: 'Soft skills', hard: 'Hard skills' };
+  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a deux volets. Adresse : #/<pm|bias|hard>/<section>/…
+  const NAMES = { pm: 'Project Management', bias: 'Bias', hard: 'Hard skills' }, isSoft = k => k === 'pm' || k === 'bias';
+  const softHome = () => read(SOFT) === 'bias' ? 'bias' : 'pm'; // le dernier volet ouvert
   const route = () => location.hash.slice(2).split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
-  let app = NAMES[read(APP)] ? read(APP) : '';
+  let app = read(APP) === 'soft' ? softHome() : Object.hasOwn(NAMES, read(APP)) ? read(APP) : '';
   const section = () => route()[1] || 'today', url = (...p) => '#/' + [app, ...p].map(encodeURIComponent).join('/');
   const go = (...p) => { const h = url(...p); if (location.hash === h) render(); else location.hash = h; };
-  const mine = () => list().filter(x => Core.skillOf(x) === app);
+  const inArea = k => list().filter(x => Core.areaOf(x) === k), mine = () => inArea(app);
 
   // ------------------------------------------------ morceaux communs
   const line = (h, t, d = '') => `<li><a class="row" href="${h}"><b>${esc(t)}</b><span class="d">${d}</span></a></li>`;
@@ -87,7 +88,7 @@
     const fr = x === raw.fr, far = fr && L === 'en', c = x.cases;
     return `<div lang="${fr ? 'fr' : 'en'}">${c?.length ? `<section class="cases"><h2>${far ? 'On a project, in French' : fr ? 'Sur un projet' : 'On a project'}</h2><table><thead><tr>${c[0].map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${c.slice(1).map(r => `<tr>${r.map(d => `<td>${esc(d)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>` : ''}${pairs(far ? 'Reflexes, in French' : fr ? 'Réflexes' : 'Reflexes', x.reflex)}</div>`;
   }
-  const topicName = t => { const c = Core.topic(t); return c.group ? `${c.group} · ${c.name}` : c.name; };
+  const topicName = t => Core.topic(t).name;
   let tt;
   function toast(msg, undo) {
     const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Undo</button>' : ''}`; t.className = 'on';
@@ -116,7 +117,7 @@
     return list().filter(x => x.id !== raw.id && x.type === 'biais' && x.fr && core(x.fr.title).length > 3 && p.includes(' ' + core(x.fr.title).replace(/[^a-z0-9]+/g, ' ').trim() + ' ')).slice(0, 5);
   }
   const known = x => (db.rec['rev/' + x.id]?.v?.n || 0) >= 3;
-  const hintSync = () => cfg ? '' : `<section class="connect"><p>${app === 'soft' ? 'Your private cards appear here once this device is connected.' : 'Connect this device to keep your cards in sync.'}</p><button data-sync class="btn">Connect</button></section>`;
+  const hintSync = () => cfg ? '' : `<section class="connect"><p>${app === 'bias' ? 'Your private cards appear here once this device is connected.' : 'Connect this device to keep your cards in sync.'}</p><button data-sync class="btn">Connect</button></section>`;
 
   // ------------------------------------------------ pages
   const PAGES = {
@@ -133,21 +134,21 @@
         const g = l.filter(x => x.theme === th);
         view.innerHTML = back(url('library'), 'Library') + `<h1>${esc(Core.topic(th).name)}</h1>` + (g.length ? rows(g) : '<p class="empty">No cards here any more.</p>'); return;
       }
-      view.innerHTML = `<h1>Library</h1><div class="filters"><input type="search" id="q" placeholder="Search ${NAMES[app].toLowerCase()}" aria-label="Search" value="${esc(F.q)}"></div><div id="res"></div>`;
+      view.innerHTML = `<h1>Library</h1><div class="filters"><input type="search" id="q" placeholder="Search ${NAMES[app]}" aria-label="Search" value="${esc(F.q)}"></div><div id="res"></div>`;
       const draw = () => {
         if (F.q.trim()) {
-          const r = Core.search(l, F.q), o = app === 'soft' ? 'hard' : 'soft', far = Core.search(list().filter(x => Core.skillOf(x) === o), F.q).length;
-          $('#res').innerHTML = (r.length ? rows(r) : '<p class="empty">No card matches. Try another word, or add it.</p>') + (far ? `<a class="btn far" href="#/${o}/library">${far} more in ${NAMES[o]} →</a>` : ''); return;
+          const r = Core.search(l, F.q), far = Object.keys(NAMES).filter(k => k !== app).map(k => [k, Core.search(inArea(k), F.q).length]).filter(f => f[1]);
+          $('#res').innerHTML = (r.length ? rows(r) : '<p class="empty">No card matches. Try another word, or add it.</p>') + (far.length ? `<div class="far">${far.map(([k, n]) => `<a class="btn" href="#/${k}/library">${n} more in ${NAMES[k]} →</a>`).join('')}</div>` : ''); return;
         }
         const by = new Map(); for (const t of new Set(l.map(x => x.theme))) { const c = Core.topic(t); by.set(c.group, [...(by.get(c.group) || []), [c.name, t]]); }
-        $('#res').innerHTML = [...by].sort((a, b) => a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0], 'en')).map(([name, ts]) => `<section><h2>${esc(name || (by.size > 1 ? 'Other' : 'Topics'))}</h2><ul class="rows">${ts.sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, t]) => line(url('library', t), n, l.filter(x => x.theme === t).length)).join('')}</ul></section>`).join('') || '<p class="empty">No cards yet. Add the first one.</p>';
+        $('#res').innerHTML = [...by].sort((a, b) => a[0] === '' ? 1 : b[0] === '' ? -1 : a[0].localeCompare(b[0], 'en')).map(([name, ts]) => `<section><h2>${esc(by.size > 1 ? name || 'Other' : 'Topics')}</h2><ul class="rows">${ts.sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, t]) => line(url('library', t), n, l.filter(x => x.theme === t).length)).join('')}</ul></section>`).join('') || '<p class="empty">No cards yet. Add the first one.</p>';
       };
       $('#q').oninput = e => { F.q = e.target.value; draw(); };
       draw();
     },
     tools() {
       const [, , kind, key, n] = route(), all = list(), home = back(url('tools'), 'Tools'), of = ids => ids.map(id => all.find(x => x.id === id)).filter(Boolean);
-      const c = kind === 'calc' && CALCS.find(x => x.id === key), gs = app === 'soft' ? guides() : [], g = kind === 'guide' && gs.find(x => x.id === key);
+      const c = kind === 'calc' && CALCS.find(x => x.id === key), gs = app === 'bias' ? guides() : [], g = kind === 'guide' && gs.find(x => x.id === key);
       if (c) { view.innerHTML = home + `<h1>${c.title}</h1><div class="calc"></div>`; mountCalc($('.calc'), c); return; }
       if (g && g.list[n]) { view.innerHTML = back(url('tools', 'guide', g.id), g[L]) + `<h1 lang="${L}">${esc(g.list[n][L])}</h1>` + rows(of(g.list[n].cards)); return; }
       if (g) {
@@ -157,7 +158,7 @@
       }
       const cs = CALCS.filter(x => x.app === app), names = [...new Set(cs.map(x => x.group || 'Calculations'))];
       view.innerHTML = '<h1>Tools</h1><div id="res">' + (gs.length ? `<section><h2>In practice</h2><ul class="rows" lang="${L}">${gs.map(x => line(url('tools', 'guide', x.id), x[L], x.list.length)).join('')}</ul></section>` : '')
-        + names.map(t => `<section><h2>${t}</h2><ul class="rows">${cs.filter(x => (x.group || 'Calculations') === t).map(x => line(url('tools', 'calc', x.id), x.title)).join('')}</ul></section>`).join('') + '</div>';
+        + names.map(t => `<section><h2>${t}</h2><ul class="rows">${cs.filter(x => (x.group || 'Calculations') === t).map(x => line(url('tools', 'calc', x.id), x.title)).join('')}</ul></section>`).join('') + '</div>' + (gs.length || cs.length ? '' : '<p class="empty">Your situations and questions appear here with your private cards.</p>' + hintSync());
     },
     review() {
       const day = dayOf(), [, , go1, th] = route(), all = mine();
@@ -184,6 +185,7 @@
     card() {
       const id = route()[2], raw = list().find(i => i.id === id);
       if (!raw) { view.innerHTML = back(url('library'), 'Library') + '<p class="empty">This card is not on this device.</p>' + hintSync(); return; }
+      if (Core.areaOf(raw) !== app) { history.replaceState(null, '', `#/${Core.areaOf(raw)}/card/${encodeURIComponent(id)}`); hash = location.hash; leave = null; render(); return; }
       const x = say(raw), c = CALCS.find(k => k.cards?.some(s => 's-' + s === id)), nb = near(raw), note = db.rec['note/' + id]?.v || '', src = raw[L]?.source || raw.fr?.source;
       view.innerHTML = back(url('library', raw.theme), Core.topic(raw.theme).name) + `<article class="full" lang="${L}"><h1>${esc(x.title)}</h1>${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}</article>
         ${c ? '<section class="calc"><h2>Calculate</h2><div class="mount"></div></section>' : ''}<div lang="${L}">${tips(x)}</div>${field(raw)}
@@ -201,35 +203,37 @@
     },
   };
   const { CALCS } = Calc, F = { q: '' };
-  let lastSeen = '', asked = '', revealed = false, leave = null;
+  let hash = location.hash, lastSeen = '', asked = '', revealed = false, leave = null;
   // premier lancement : on choisit son app ; ensuite, Primer rouvre la dernière
   function door() {
     document.body.dataset.app = 'door';
-    const n = s => list().filter(x => Core.skillOf(x) === s).length;
-    view.innerHTML = `<h1 class="date">Primer</h1><div class="doors">${Object.entries(NAMES).map(([k, t]) => `<a href="#/${k}/today"><b>${t}</b><span>${n(k)} cards</span></a>`).join('')}</div>`;
+    const door = (k, t, n) => `<a href="#/${k}/today"><b>${t}</b><span>${n} cards</span></a>`;
+    view.innerHTML = `<h1 class="date">Primer</h1><div class="doors">${door(softHome(), 'Soft skills', inArea('pm').length + inArea('bias').length)}${door('hard', 'Hard skills', inArea('hard').length)}</div>`;
   }
   function render() {
     leave?.(); leave = null;
-    const [a] = route();
-    if (NAMES[a]) { if (a !== app) { app = a; asked = ''; } try { localStorage.setItem(APP, JSON.stringify(app)); } catch {} }
+    const [a, ...rest] = route();
+    if (a === 'soft') { history.replaceState(null, '', '#/' + [softHome(), ...rest].map(encodeURIComponent).join('/')); hash = location.hash; render(); return; } // anciennes adresses
+    if (Object.hasOwn(NAMES, a)) { if (a !== app) { app = a; asked = ''; } try { localStorage.setItem(APP, JSON.stringify(app)); if (isSoft(app)) localStorage.setItem(SOFT, JSON.stringify(app)); } catch {} }
     else if (app && a !== 'door') { history.replaceState(null, '', url('today')); }
     else { door(); return; }
-    document.body.dataset.app = app; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
+    document.body.dataset.app = isSoft(app) ? 'soft' : 'hard'; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
     const s = Object.hasOwn(PAGES, section()) ? section() : 'today'; PAGES[s]();
     const here = s === 'card' ? 'library' : s;
     $('nav').innerHTML = [['today', 'Today'], ['library', 'Library'], ['tools', 'Tools'], ['review', 'Review']].map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
     // l'autre app s'ouvre à la même rubrique
-    $('#apps').innerHTML = Object.keys(NAMES).map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${NAMES[k]}">${k === 'soft' ? 'Soft' : 'Hard'}</a>`).join('');
+    $('#apps').innerHTML = [[isSoft(app) ? app : softHome(), 'Soft'], ['hard', 'Hard']].map(([k, t]) => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${t} skills">${t}</a>`).join('');
+    $('#side').innerHTML = isSoft(app) ? ['pm', 'bias'].map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';
   }
 
   // ------------------------------------------------ saisie et synchro : dans un panneau
   const open = html => { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; };
   const shut = () => sheet.close();
   function edit(x) {
-    const v = x ? say(x) : { type: 'definition', theme: section() === 'library' ? route()[2] || '' : '', title: '', sub: '', formula: '', body: '', example: '' };
+    const v = x ? say(x) : { type: app === 'bias' ? 'biais' : 'definition', theme: section() === 'library' ? route()[2] || '' : '', title: '', sub: '', formula: '', body: '', example: '' };
     open(`<form id="fm" novalidate><div class="top"><h2>${x ? 'Edit card' : 'New card'}</h2><button type="button" class="quiet" data-x>Close</button></div><p class="sub">${x && !x[L] ? `Not translated yet. Write the ${L === 'fr' ? 'French' : 'English'} version here.` : `Text in ${L === 'fr' ? 'French' : 'English'}. Switch language to write the other version.`}</p>
       <div class="two"><label>Type<select name="type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}"${k === v.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Skill<select name="skill">${[['soft', 'Soft skill'], ['hard', 'Hard skill']].map(([k, t]) => `<option value="${k}"${k === (x ? Core.skillOf(x) : app) ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label>Section<select name="area">${Object.entries(NAMES).map(([k, t]) => `<option value="${k}"${k === (x ? Core.areaOf(x) : app || 'pm') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <label>Topic<input name="theme" list="ths" value="${esc(v.theme)}" placeholder="PMP, Excel, English…"><datalist id="ths">${themes().map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
       <label>Title<input name="title" value="${esc(v.title)}"></label><label>Abbreviation or translation<input name="sub" value="${esc(v.sub)}"></label>
       <label id="lf">Formula<input name="formula" value="${esc(v.formula)}" placeholder="CPI = EV / AC" autocapitalize="off" autocorrect="off" spellcheck="false"><output class="big-f"></output></label>
@@ -239,13 +243,13 @@
     f.oninput = live; live(); if (!x) el.title.focus();
     f.onsubmit = e => {
       e.preventDefault();
-      const n = Object.fromEntries(['type', 'skill', 'theme', 'title', 'sub', 'formula', 'body', 'example'].map(k => [k, el[k].value.trim()]));
+      const n = Object.fromEntries(['type', 'area', 'theme', 'title', 'sub', 'formula', 'body', 'example'].map(k => [k, el[k].value.trim()]));
       if (n.type !== 'formule') n.formula = ''; n.theme ||= 'Other';
       if (!n.title) { $('.err', f).textContent = 'Give the card a title.'; el.title.focus(); return; }
       if (!n.body && !n.formula && !n.sub) { $('.err', f).textContent = 'Add a formula, a translation or an explanation.'; return; }
       const id = x?.id || (crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2));
-      const { type, skill, theme, ...words } = n;
-      change('item/' + id, { ...(x?.en && { en: x.en }), ...(x?.fr && { fr: x.fr }), ...(x?.code && { code: x.code }), id, type, skill, theme, [L]: { ...x?.[L], ...words } }); shut(); app = skill; go('card', id); toast('Card saved');
+      const { type, area, theme, ...words } = n, skill = isSoft(area) ? 'soft' : 'hard';
+      change('item/' + id, { ...(x?.en && { en: x.en }), ...(x?.fr && { fr: x.fr }), ...(x?.code && { code: x.code }), id, type, skill, area, theme, [L]: { ...x?.[L], ...words } }); shut(); app = area; go('card', id); toast('Card saved');
     };
   }
   function settings() {
@@ -279,7 +283,7 @@
   // ------------------------------------------------ démarrage
   $('#lang').innerHTML = langs();
   // en arrière, on retrouve la page où on l'avait laissée ; par un lien, on arrive en haut
-  const spots = {}; let linked = false, hash = location.hash;
+  const spots = {}; let linked = false;
   history.scrollRestoration = 'manual';
   addEventListener('scroll', () => { if (hash === location.hash) spots[hash] = scrollY; }, { passive: true });
   document.addEventListener('click', e => { const t = e.target, g = t.closest('[data-lang]'); if (g) return speak(g.dataset.lang); if (t.closest('a[href^="#"]')) linked = !t.closest('.back'); if (t.closest('[data-sync]')) settings(); if (t.closest('[data-x]')) shut(); });

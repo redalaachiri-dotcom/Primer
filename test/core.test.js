@@ -98,9 +98,15 @@ test('un fichier illisible n’est jamais remplacé', async () => {
 
 test('calculs des deux apps', () => {
   const run = (id, v) => Object.fromEntries(Calc.CALCS.find(c => c.id === id).run(v).out.map(o => [o[0], o[1]])), cv = (t, v, u) => Object.fromEntries(Calc.convert(t, v, u));
-  for (const c of Calc.CALCS) { eq.ok(c.run(Object.fromEntries(c.fields.map(f => [f[0], f[4] ? f[3] : Core.number(f[3])]))), c.id); for (const s of c.cards || []) eq.ok(SEEDS['s-' + s]?.skill === c.app, s); }
+  for (const c of Calc.CALCS) { eq.ok(c.run(Object.fromEntries(c.fields.map(f => [f[0], f[4] ? f[3] : Core.number(f[3])]))), c.id); for (const s of c.cards || []) eq.equal(Core.areaOf(SEEDS['s-' + s]), c.app, s); }
   eq.equal(run('change', { a: 80, b: 100 }).Change, '+25%'); eq.equal(run('margin', { c: 50, p: 80 }).Margin, '37.5%'); eq.equal(run('discount', { p: 80, d: 20 })['Original price'], '100'); eq.equal(run('three', { a: 3, b: 12, c: 5 }).X, '20'); eq.equal(run('emv', { p: 20, i: -10000 }).EMV, '-2,000');
   eq.equal(Calc.CALCS.find(c => c.id === 'change').run({ a: 0, b: 1 }), null);
   eq.equal(cv(Calc.STRESS, 1, 'MPa').bar, 10); eq.ok(Math.abs(cv(Calc.FORCE, 1, 'tf').kN - 9.80665) < 1e-9); eq.ok(Math.abs(cv(Calc.STRESS, 1, 'MPa').psi - 145.0377) < 1e-3);
   const s = Calc.slope(100, '%'); eq.ok(Math.abs(s['°'] - 45) < 1e-9); eq.equal(Calc.slope(2.5, '%')['1 : n'], 40); eq.equal(Calc.big(3e10), '3.000\u00a0×\u00a010¹⁰');
+});
+
+test('volets : project management, bias, hard', () => {
+  const a = x => Core.areaOf({ theme: 'X', ...x });
+  eq.equal(a({ theme: 'PMP cost' }), 'pm'); eq.equal(a({ theme: 'Biases · Team' }), 'bias'); eq.equal(a({ skill: 'soft', type: 'biais' }), 'bias');
+  eq.equal(a({ skill: 'soft', type: 'biais', area: 'pm' }), 'pm'); eq.equal(a({ skill: 'hard', area: 'pm' }), 'hard'); eq.equal(a({ skill: 'soft' }), 'pm');
 });

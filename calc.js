@@ -17,20 +17,20 @@
     run: x => x.v == null ? null : { out: convert(table, x.v, x.u).map(([k, r]) => [k, big(r), '']) } });
 
   const CALCS = [
-    { id: 'evm', app: 'soft', title: 'Earned value', cards: ['cv', 'sv', 'cpi', 'spi', 'eac', 'etc', 'vac', 'tcpi'], need: 'Fill in all four fields with positive numbers.',
+    { id: 'evm', app: 'pm', title: 'Earned value', cards: ['cv', 'sv', 'cpi', 'spi', 'eac', 'etc', 'vac', 'tcpi'], need: 'Fill in all four fields with positive numbers.',
       fields: [['bac', 'BAC', 'Total budget', '100,000'], ['pv', 'PV', 'Planned value', '50,000'], ['ev', 'EV', 'Earned value', '40,000'], ['ac', 'AC', 'Actual cost', '50,000']],
       run(v) {
         if (!pos(v, 'bac', 'pv', 'ev', 'ac')) return null;
         const r = Core.evm(v), c = r.cv < 0 ? 'bad' : 'good', s = r.sv < 0 ? 'bad' : 'good', cost = r.cv < 0 ? 'Over budget' : r.cv ? 'Under budget' : 'On budget', time = r.sv < 0 ? 'Behind schedule' : r.sv ? 'Ahead of schedule' : 'On schedule';
         return { say: `${cost}, ${time.toLowerCase()}`, out: [['CV', fm(r.cv), cost, c], ['SV', fm(r.sv), time, s], ['CPI', fm(r.cpi, 2), 'EV / AC', r.cpi == null ? '' : c], ['SPI', fm(r.spi, 2), 'EV / PV', r.spi == null ? '' : s], ['EAC', fm(r.eac), 'Estimated final cost'], ['ETC', fm(r.etc), 'Left to spend'], ['VAC', fm(r.vac), 'Variance at the end', r.vac == null ? '' : r.vac < 0 ? 'bad' : 'good'], ['TCPI', fm(r.tcpi, 2), r.tcpi == null ? 'Budget already spent' : 'Needed on the rest']] };
       } },
-    { id: 'pert', app: 'soft', title: 'Three-point estimate', cards: ['pert', 'tri', 'sigma'], need: 'O ≤ M ≤ P is required.',
+    { id: 'pert', app: 'pm', title: 'Three-point estimate', cards: ['pert', 'tri', 'sigma'], need: 'O ≤ M ≤ P is required.',
       fields: [['o', 'O', 'Optimistic', '4'], ['m', 'M', 'Most likely', '6'], ['p', 'P', 'Pessimistic', '14']],
       run(v) { if (!pos(v, 'o', 'm', 'p') || v.o > v.m || v.m > v.p) return null; const r = Core.pert(v); return { out: [['PERT', fm(r.e), '(O + 4M + P) / 6'], ['Std deviation', fm(r.sd), '(P − O) / 6'], ['Triangular', fm(r.tri), '(O + M + P) / 3']] }; } },
-    { id: 'emv', app: 'soft', title: 'Expected monetary value', cards: ['emv'], need: 'Probability from 0 to 100, and an impact. Use a minus sign for a threat.',
+    { id: 'emv', app: 'pm', title: 'Expected monetary value', cards: ['emv'], need: 'Probability from 0 to 100, and an impact. Use a minus sign for a threat.',
       fields: [['p', 'Probability', 'In %', '20'], ['i', 'Impact', 'Negative for a threat', '-10,000']],
       run: v => !has(v, 'p', 'i') || v.p < 0 || v.p > 100 ? null : { out: [['EMV', fm(v.p / 100 * v.i), v.i < 0 ? 'Threat' : 'Opportunity', v.i < 0 ? 'bad' : 'good']] } },
-    { id: 'channels', app: 'soft', title: 'Communication channels', cards: ['canaux'], need: 'Enter a whole number of people.',
+    { id: 'channels', app: 'pm', title: 'Communication channels', cards: ['canaux'], need: 'Enter a whole number of people.',
       fields: [['n', 'n', 'People, including you', '10']], run: v => pos(v, 'n') && Number.isInteger(v.n) ? { out: [['Channels', fm(v.n * (v.n - 1) / 2), 'n × (n − 1) / 2']] } : null },
     { id: 'change', app: 'hard', group: 'Calculations', title: 'Percentage change', cards: ['variation'], need: 'Enter two numbers; the old value cannot be zero.',
       fields: [['a', 'Old value', '', '80'], ['b', 'New value', '', '100']], run: v => has(v, 'a', 'b') && v.a ? { out: [['Change', (v.b > v.a ? '+' : '') + pc((v.b - v.a) / Math.abs(v.a) * 100), ''], ['Difference', fm(v.b - v.a), '']] } : null },

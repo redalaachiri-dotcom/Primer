@@ -27,6 +27,8 @@
   // soft ou hard : écrit sur la fiche, sinon déduit du thème
   const skillOf = x => x.skill || (/^(PMP|Biases)\b/.test(x.theme) ? 'soft' : 'hard');
   // « PMP cost » : groupe PMP, sujet Cost ; « Biases · Team » : groupe Biases and laws, sujet Team
+  // volet : project management, biais, ou hard skills
+  const areaOf = x => skillOf(x) === 'hard' ? 'hard' : x.area === 'pm' || x.area === 'bias' ? x.area : x.type === 'biais' || /^Biases\b/.test(x.theme) ? 'bias' : 'pm';
   const topic = t => { const m = /^(PMP|Biases)\b[ ·]*(.+)$/.exec(t), n = m ? m[2] : t; return { group: m ? (m[1] === 'PMP' ? 'PMP' : 'Biases and laws') : '', name: n[0].toUpperCase() + n.slice(1) }; };
   // un paquet de fiches du dépôt privé : lu, jamais modifié par l'app
   const isPack = p => !!p && p.v === 1 && Array.isArray(p.items) && p.items.every(x => x && /^[\w-]+$/.test(x.id) && typeof x.theme === 'string' && (x.en?.title || x.fr?.title)) &&
@@ -100,5 +102,5 @@
   const pert = ({ o, m, p }) => ({ e: (o + 4 * m + p) / 6, sd: (p - o) / 6, tri: (o + m + p) / 3 });
   const number = s => { let t = String(s).replace(/[\s\u202f\u00a0]/g, ''); t = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.'); return t && Number.isFinite(+t) ? +t : null; };
 
-  Object.assign(root, { Core: { plain, inLang, skillOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
+  Object.assign(root, { Core: { plain, inLang, skillOf, areaOf, topic, isPack, empty, isData, merge, text, put, items, dayOf, plus, grade, due, shuffled, search, formula, esc, evm, pert, number, STEPS } });
 })(typeof window === 'undefined' ? module.exports : window);
