@@ -23,7 +23,7 @@
     return { ...left[Math.floor(rnd() * left.length)], fresh };
   }
   // l'introduction, coupée à une fin de phrase
-  function cut(s, max = 620) {
+  function cut(s, max = 480) {
     s = String(s || '').replace(/\[\d+\]/g, '').replace(/\(\s*[;,]\s*/g, '(').replace(/\s*\(\s*\)/g, '').replace(/\(\s+/g, '(').replace(/[ \t]+/g, ' ').replace(/\s+([,.])/g, '$1').trim();
     const out = []; let n = 0;
     for (const p of s.split(/\n+/).map(x => x.trim()).filter(Boolean)) { if (n && n + p.length > max) break; out.push(p); n += p.length; if (n > max * .55) break; }

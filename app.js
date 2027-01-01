@@ -121,7 +121,7 @@
 
   // ------------------------------------------------ general knowledge : un article au hasard, à l'ouverture puis toutes les 15 minutes
   let facts = read(FACTS); facts = { seen: Array.isArray(facts?.seen) ? facts.seen : [], past: Array.isArray(facts?.past) ? facts.past : [] };
-  let fact = null, factAt = 0, factOld = false, hunting = false;
+  let fact = null, factAt = 0, factOld = false, hunting = false, turned = false;
   const onArticle = () => app === 'know' && section() === 'today';
   async function hunt() {
     if (hunting) return; hunting = true; if (onArticle()) article();
@@ -136,6 +136,7 @@
     if (got) facts.past = [got, ...facts.past.filter(x => x.id !== got.id)].slice(0, 20);
     else { const l = facts.past.filter(x => x.id !== fact?.id); got = l[Math.floor(Math.random() * l.length)] || fact; } // hors connexion : un article déjà lu
     try { localStorage.setItem(FACTS, JSON.stringify(facts)); } catch {}
+    if (got !== fact) turned = false;
     fact = got; factAt = Date.now(); hunting = false; if (onArticle() && !sheet.open) article();
   }
   const stale = () => Date.now() - factAt >= Know.EVERY;
@@ -146,9 +147,19 @@
     if (!fact) { view.innerHTML = hunting ? '<p class="empty" role="status">Looking for an article…</p>' : '<p class="empty">Wikipedia cannot be reached. Check your connection.</p><div class="acts"><button class="main" id="next">Try again</button></div>'; }
     else {
       const x = say(fact), kept = list().some(i => i.id === fact.id);
-      view.innerHTML = `<h1 class="date">${esc(fact.theme)}</h1><article class="hero" lang="${fact[L] ? L : 'en'}"><h2>${esc(x.title)}</h2><p class="body">${esc(x.body)}</p>${wiki(x.url)}</article>
+      // une carte : le titre devant, le texte au dos ; les deux faces ont la même taille
+      view.innerHTML = `<article class="hero flip${turned ? ' turned' : ''}"><div class="leaf">
+          <div class="face front"><h1 class="date">${esc(fact.theme)}</h1><h2 lang="${fact[L] ? L : 'en'}">${esc(x.title)}</h2><button class="turn">${tx('Turn over', 'Retourner')}</button></div>
+          <div class="face verso"><div lang="${fact[L] ? L : 'en'}"><p class="name">${esc(x.title)}</p><p class="body">${esc(x.body)}</p></div>${wiki(x.url)}<button class="turn">${tx('Back to title', 'Revenir au titre')}</button></div></div></article>
         ${factOld ? '<p class="empty">Wikipedia cannot be reached. This is an article you have already seen.</p>' : ''}
         <div class="acts"><button class="main" id="next"${hunting ? ' disabled' : ''}>${hunting ? 'Loading…' : 'Another one'}</button>${kept ? `<a class="btn" href="${url('card', fact.id)}">Kept. Open card</a>` : '<button id="keep">Keep</button>'}</div>`;
+      const card = $('.flip'), sides = () => { $('.front', card).inert = turned; $('.verso', card).inert = !turned; };
+      sides();
+      card.onclick = e => {
+        if (e.target.closest('a') || String(getSelection())) return; // lien ou texte sélectionné
+        turned = !turned; card.classList.toggle('turned', turned); sides();
+        if (e.detail === 0) $(turned ? '.verso .turn' : '.front .turn', card).focus({ preventScroll: true }); // au clavier
+      };
       if (!kept) $('#keep').onclick = () => { change('item/' + fact.id, fact); article(); toast('Kept in your library'); };
     }
     if ($('#next')) $('#next').onclick = async () => { scrollTo(0, 0); await hunt(); $('#next')?.focus({ preventScroll: true }); };
