@@ -1,7 +1,7 @@
-// Synchronisation par un dépôt GitHub privé : un seul fichier, reperes.json. La clé ne part que vers api.github.com.
+// Synchronisation par un dépôt GitHub privé : un seul fichier, primer.json. La clé ne part que vers api.github.com.
 'use strict';
 (root => {
-  const FILE = 'reperes.json';
+  const FILE = 'primer.json';
   class SyncError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
   class Remote {
     constructor({ repo, token }, fetcher = (...a) => fetch(...a)) { this.repo = repo; this.token = token; this.fetch = fetcher; }

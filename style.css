@@ -58,11 +58,10 @@ main > section { margin-top: 32px; }
 section > h2 { margin-bottom: 10px; }
 
 /* langue des fiches : en haut à droite */
-.lang { display: flex; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; flex: none; }
-.lang button { border: 0; border-radius: 0; background: none; color: var(--soft); min-height: 42px; min-width: 42px; padding: 0 8px; font-size: 15px; }
-.lang [aria-pressed=true] { background: var(--hi); color: var(--ink); }
-.lang button:focus-visible { outline-offset: -3px; }
-#lang { position: absolute; z-index: 1; top: 30px; left: calc(100vw - 130px); }
+.lang { flex: none; }
+.lang button { gap: 7px; padding: 8px 12px; }
+.lang svg { width: 17px; height: 17px; color: var(--soft); }
+#lang { position: absolute; z-index: 1; top: 30px; left: calc(100vw - 112px); }
 .top .lang { margin-left: auto; }
 
 .meta { display: flex; gap: 12px; align-items: baseline; color: var(--soft); font-size: 14px; }

@@ -1,10 +1,10 @@
-# Repères
+# Primer
 
-Fiches du quotidien : formules, définitions, vocabulaire et mémos. App web installable, utilisable hors connexion, synchronisée entre appareils. Interface en anglais ; contenu des fiches en anglais ou en français (bouton EN | FR).
+Fiches du quotidien : formules, définitions, vocabulaire et mémos. App web installable, utilisable hors connexion, synchronisée entre appareils. Interface en anglais ; contenu des fiches en anglais ou en français (bouton en haut à droite).
 
 - `content.js` : fiches de départ
 - `core.js` : fusion, révision espacée, recherche, formules, calculs
-- `sync.js` : synchronisation avec `reperes.json` dans un dépôt GitHub privé
+- `sync.js` : synchronisation avec `primer.json` dans un dépôt GitHub privé
 - `app.js`, `style.css` : interface
 
 Aucune donnée personnelle ni clé ne doit être ajoutée à ce dépôt : elles vont dans le dépôt privé de données.

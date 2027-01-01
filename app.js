@@ -2,7 +2,7 @@
 (() => {
   const { esc, formula, dayOf } = Core, $ = (s, r = document) => r.querySelector(s);
   const TYPES = { formule: 'Formula', definition: 'Definition', vocabulaire: 'Vocabulary', memo: 'Memo' };
-  const DATA = 'reperes.data', CFG = 'reperes.github', LANG = 'reperes.lang';
+  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang';
   const view = $('#view'), sheet = $('#sheet');
 
   // ------------------------------------------------ données sur l'appareil
@@ -20,12 +20,14 @@
   // langue du contenu des fiches, propre à chaque appareil ; l'interface reste en anglais
   let L = read(LANG) === 'fr' ? 'fr' : 'en';
   const say = x => Core.inLang(x, L);
-  const langs = () => ['en', 'fr'].map(l => `<button data-lang="${l}" aria-pressed="${l === L}" aria-label="Card text in ${l === 'en' ? 'English' : 'French'}">${l.toUpperCase()}</button>`).join('');
+  const other = () => L === 'en' ? 'fr' : 'en';
+  // un seul bouton : il montre la langue actuelle, un appui passe à l'autre
+  const langs = () => `<button data-lang="${other()}" aria-label="Card text in ${L === 'en' ? 'English' : 'French'}. Switch to ${L === 'en' ? 'French' : 'English'}" title="Switch to ${L === 'en' ? 'French' : 'English'}">${L.toUpperCase()}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg></button>`;
   function speak(l) {
     L = l; try { localStorage.setItem(LANG, JSON.stringify(l)); } catch {}
     const y = scrollY; $('#lang').innerHTML = langs(); render(); scrollTo(0, y);
     if (sheet.open && shownId) show(shownId);
-    $(`${sheet.open ? '#sheet' : '#lang'} [data-lang=${l}]`)?.focus();
+    $(`${sheet.open ? '#sheet' : '#lang'} [data-lang]`)?.focus();
   }
   const list = () => Core.items(SEEDS, db), fav = id => !!db.rec['fav/' + id]?.v;
   const themes = () => [...new Set(list().map(x => x.theme))].sort((a, b) => a.localeCompare(b, 'en'));
@@ -154,7 +156,7 @@
   function edit(x) {
     shownId = '';
     const v = x ? say(x) : { type: 'definition', theme: F.th || '', title: '', sub: '', formula: '', body: '', example: '' };
-    open(`<form id="fm" novalidate><div class="top"><h2>${x ? 'Edit card' : 'New card'}</h2><button type="button" class="quiet" data-x>Close</button></div><p class="sub">${x && !x[L] ? `Not translated yet. Write the ${L === 'fr' ? 'French' : 'English'} version here.` : `Text in ${L === 'fr' ? 'French' : 'English'}. Use EN | FR to write the other version.`}</p>
+    open(`<form id="fm" novalidate><div class="top"><h2>${x ? 'Edit card' : 'New card'}</h2><button type="button" class="quiet" data-x>Close</button></div><p class="sub">${x && !x[L] ? `Not translated yet. Write the ${L === 'fr' ? 'French' : 'English'} version here.` : `Text in ${L === 'fr' ? 'French' : 'English'}. Switch language to write the other version.`}</p>
       <div class="two"><label>Type<select name="type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}"${k === v.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <label>Topic<input name="theme" list="ths" value="${esc(v.theme)}" placeholder="PMP, Excel, English…"><datalist id="ths">${themes().map(t => `<option value="${esc(t)}">`).join('')}</datalist></label></div>
       <label>Title<input name="title" value="${esc(v.title)}"></label><label>Abbreviation or translation<input name="sub" value="${esc(v.sub)}"></label>
@@ -184,7 +186,7 @@
       return;
     }
     open(`<form id="cf" novalidate><div class="top"><h2>Sync iPhone and computer</h2><button type="button" class="quiet" data-x>Close</button></div><p>Your cards are saved in a private GitHub repository. Set this up once on each device.</p>
-      <label>Private repository<input name="repo" placeholder="account/reperes-data" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>GitHub key<input name="token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+      <label>Private repository<input name="repo" placeholder="account/primer-data" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>GitHub key<input name="token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
       <p class="sub">The key stays on this device. Give it access to this one repository only, with “Contents: read and write”.</p><p class="err" role="alert"></p><div class="acts"><button class="main">Connect</button></div></form>`);
     const f = $('#cf');
     f.onsubmit = async e => {
