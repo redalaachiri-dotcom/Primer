@@ -166,10 +166,42 @@
     if ($('#next')) $('#next').onclick = async () => { scrollTo(0, 0); await hunt(); $('#next')?.focus({ preventScroll: true }); };
   }
 
+  // ------------------------------------------------ carte du projet
+  const did = s => !!db.rec['step/' + s.id]?.v, count = p => p.steps.filter(did).length;
+  const progress = () => Object.fromEntries(Project.PHASES.map(p => [p.id, count(p) / p.steps.length]));
+  function project() {
+    const P = Project.PHASES, i = P.findIndex(p => p.id === route()[2]), p = P[i], all = list();
+    if (!p) {
+      const total = P.reduce((n, x) => n + count(x), 0), n = Core.due(mine(), db, dayOf()).length, favs = mine().filter(x => fav(x.id));
+      const next = P.find(x => x.id !== 'control' && count(x) < x.steps.length);
+      view.innerHTML = `<h1>${tx('Project map', 'Carte du projet')}</h1>${Project.bridge(progress(), id => url('today', id))}
+        <ul class="rows phases" lang="${L}">${P.map(x => line(url('today', x.id), x.name[L], `${count(x)} / ${x.steps.length}`).replace('</b>', `<small>${esc(x.part[L])}</small></b>`)).join('')}</ul>
+        <p class="sub">${total ? next ? `${tx('Next', 'Ensuite')}${L === 'fr' ? '\u00a0' : ''}: ${esc(next.steps.find(s => !did(s))[L])}` : tx('The bridge is open.', 'Le pont est ouvert.') : tx('Tick the steps of your project: the bridge builds itself as you go.', 'Coche les étapes de ton projet : le pont se construit à mesure.')}</p>
+        ${total ? `<div class="acts"><button id="fresh">${tx('Start a new project', 'Commencer un nouveau projet')}</button></div>` : ''}
+        <section class="todo"><div><h2>${n ? `${n} card${n > 1 ? 's' : ''} to review` : 'Review done'}</h2><p>${n ? 'It only takes a few minutes.' : 'The next cards will come back at the right time.'}</p></div>${n ? `<a class="btn main" href="${url('review', 'go')}">Start</a>` : ''}</section>
+        ${favs.length ? `<section><h2>Favourites</h2>${rows(favs)}</section>` : ''}` + hintSync();
+      if (total) $('#fresh').onclick = () => {
+        const old = P.flatMap(x => x.steps).filter(did); for (const s of old) change('step/' + s.id, null); render();
+        toast(tx('All steps unticked', 'Étapes décochées'), () => { for (const s of old) change('step/' + s.id, true); });
+      };
+      return;
+    }
+    const of = ids => ids.map(id => all.find(x => x.id === id)).filter(Boolean), bias = of(p.bias.map(c => 'b-' + c)), cs = p.calcs.map(c => CALCS.find(x => x.id === c)), after = P[i + 1];
+    view.innerHTML = back(url('today'), tx('Project map', 'Carte du projet')) + `<div class="span">${Project.bridge(progress(), null, p.id)}</div><div lang="${L}"><h1>${esc(p.name[L])}</h1><p class="body">${esc(p.why[L])}</p>
+      <section><h2>${tx('Steps', 'Étapes')} <span id="n">${count(p)} / ${p.steps.length}</span></h2><ul class="steps">${p.steps.map(s => `<li><label><input type="checkbox" data-step="${s.id}"${did(s) ? ' checked' : ''}><span>${esc(s[L])}</span></label></li>`).join('')}</ul></section>
+      ${pairs(tx('Documents', 'Documents'), p.docs.map(d => d[L]))}</div>
+      ${bias.length ? `<section><h2>${tx('Biases to watch', 'Biais à surveiller')}</h2>${rows(bias)}</section>` : ''}
+      ${cs.length ? `<section><h2>${tx('Calculate', 'Calculer')}</h2><ul class="rows">${cs.map(c => line(url('tools', 'calc', c.id), c.title)).join('')}</ul></section>` : ''}
+      <section><h2>${tx('Definitions', 'Définitions')}</h2>${rows(of(p.cards.map(c => 's-' + c)))}</section>
+      ${after ? `<div class="acts"><a class="btn main" href="${url('today', after.id)}">${esc(after.name[L])} →</a></div>` : ''}`;
+    $('.steps').onchange = e => { change('step/' + e.target.dataset.step, e.target.checked || null); $('#n').textContent = `${count(p)} / ${p.steps.length}`; $('.span').innerHTML = Project.bridge(progress(), null, p.id); };
+  }
+
   // ------------------------------------------------ pages
   const PAGES = {
     today() {
       if (app === 'know') return article();
+      if (app === 'pm') return project();
       const day = dayOf(), l = mine(), x = l.length && say(Core.shuffled(l, 'jour' + day)[0]), n = Core.due(l, db, day).length, favs = l.filter(i => fav(i.id));
       view.innerHTML = `<h1 class="date">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</h1>` + (x ? `
         <article class="hero" lang="${L}"><h2><a href="${url('card', x.id)}">${esc(x.title)}</a></h2>${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}<a class="btn" href="${url('card', x.id)}">Open card</a></article>
@@ -269,7 +301,7 @@
     document.body.dataset.app = isSoft(app) ? 'soft' : 'hard'; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
     const s = Object.hasOwn(PAGES, section()) ? section() : 'today'; PAGES[s]();
     const here = s === 'card' ? 'library' : s;
-    $('nav').innerHTML = [['today', 'Today'], ['library', 'Library'], ['tools', 'Tools'], ['review', 'Review']].filter(([k]) => app !== 'know' || k !== 'tools').map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+    $('nav').innerHTML = [['today', app === 'pm' ? 'Project' : 'Today'], ['library', 'Library'], ['tools', 'Tools'], ['review', 'Review']].filter(([k]) => app !== 'know' || k !== 'tools').map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
     // l'autre app s'ouvre à la même rubrique
     $('#apps').innerHTML = [[isSoft(app) ? app : softHome(), 'Soft'], ['hard', 'Hard']].map(([k, t]) => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${t} skills">${t}</a>`).join('');
     $('#side').innerHTML = isSoft(app) ? SOFTS.map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';

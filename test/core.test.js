@@ -1,7 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
-const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js');
+const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
   const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
@@ -128,4 +128,16 @@ test('articles de qualité : traduits, jamais déjà vus, un sur quatre', async 
 
 test('gravure : stable pour un sujet, différente d’un sujet à l’autre, sans contenu du titre', () => {
   const r = Know.rosette; eq.equal(r('Space', 'Mars'), r('Space', 'Mars')); eq.notEqual(r('Space', 'Mars'), r('Space', 'Venus')); eq.ok(!/NaN|<script/.test(r('Featured articles', '<script>')));
+});
+
+test('carte du projet : contenu complet et dessin au prorata', () => {
+  const ids = Project.PHASES.flatMap(p => p.steps.map(s => s.id)); eq.equal(new Set(ids).size, ids.length);
+  for (const p of Project.PHASES) {
+    for (const c of p.cards) eq.equal(Core.areaOf(SEEDS['s-' + c]), 'pm', c);
+    for (const c of p.calcs) eq.ok(Calc.CALCS.some(x => x.id === c), c);
+    for (const x of [p.name, p.part, p.why, ...p.steps]) eq.ok(x.en && x.fr); for (const d of p.docs) eq.ok(d.en[1] && d.fr[1]);
+    eq.ok(Project.ART[p.id].length >= p.steps.length); // chaque étape cochée se voit
+  }
+  eq.deepEqual([Project.shown(10, 0), Project.shown(10, .01), Project.shown(10, .5), Project.shown(10, 1)], [0, 1, 5, 10]);
+  eq.ok(!/NaN|undefined/.test(Project.bridge({ init: 1, plan: .5 }, id => '#' + id)));
 });
