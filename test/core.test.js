@@ -118,3 +118,10 @@ test('general knowledge : tirage sans répétition et texte coupé proprement', 
   const long = 'The bridge was built by J. R. Smith in the city. '.repeat(30), c = Know.cut(long); eq.ok(c.length <= 620 && c.endsWith('in the city.'));
   eq.equal(Core.areaOf({ skill: 'soft', area: 'know', theme: 'Space' }), 'know');
 });
+
+test('articles de qualité : traduits, jamais déjà vus, un sur quatre', async () => {
+  const real = globalThis.fetch; let pages = [{ title: 'Vu', langlinks: [{ title: 'Vu' }] }, { title: 'Sans FR' }, { title: 'Bon', langlinks: [{ title: 'Bon' }] }];
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ query: { pages } }) });
+  try { eq.deepEqual(await Know.featured(['Vu']), { topic: 'Featured articles', title: 'Bon' }); pages = undefined; eq.equal(await Know.featured([]), null); } finally { globalThis.fetch = real; }
+  eq.equal(Know.wantFeatured(() => .24), true); eq.equal(Know.wantFeatured(() => .25), false);
+});

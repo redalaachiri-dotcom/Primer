@@ -128,7 +128,7 @@
     let got = null;
     try {
       for (let i = 0; i < 3 && !got; i++) {
-        const t = Know.pick(facts.seen); if (t.fresh) facts.seen = [];
+        const t = !i && Know.wantFeatured() && await Know.featured(facts.seen).catch(() => null) || Know.pick(facts.seen); if (t.fresh) facts.seen = [];
         got = await Know.get(t); facts.seen.push(t.title);
       }
     } catch {}

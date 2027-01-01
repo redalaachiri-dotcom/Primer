@@ -1,4 +1,5 @@
-// General knowledge : un article de Wikipédia tiré au hasard dans une liste de grands sujets, en anglais et en français.
+// General knowledge : un article de Wikipédia au hasard, en anglais et en français :
+// 3 fois sur 4 dans une liste de grands sujets, 1 fois sur 4 parmi les articles de qualité.
 'use strict';
 (root => {
   const TOPICS = {
@@ -30,18 +31,28 @@
     const ends = [...t.slice(0, max).matchAll(/[a-zà-ÿ0-9)»”"\]]{2}[.!?](?=\s+[A-ZÀ-Þ«“"])/g)], e = ends.at(-1);
     return e && e.index > 120 ? t.slice(0, e.index + 3) : t.slice(0, t.lastIndexOf(' ', max)) + '…';
   }
-  async function ask(lang, title) {
-    const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', redirects: '1', titles: title, prop: 'extracts|description' + (lang === 'en' ? '|langlinks' : ''), exintro: '1', explaintext: '1', ...(lang === 'en' && { lllang: 'fr' }) });
+  async function call(lang, q) {
     const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?${q}`, { signal: AbortSignal.timeout(9000), credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) throw new Error('Wikipedia answered ' + r.status);
-    const p = (await r.json()).query?.pages?.[0], body = cut(p?.extract);
+    return r.json();
+  }
+  async function ask(lang, title) {
+    const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', redirects: '1', titles: title, prop: 'extracts|description' + (lang === 'en' ? '|langlinks' : ''), exintro: '1', explaintext: '1', ...(lang === 'en' && { lllang: 'fr' }) });
+    const p = (await call(lang, q)).query?.pages?.[0], body = cut(p?.extract);
     if (!p || p.missing || body.length < 60) return null;
     return { page: p, words: { title: p.title.replace(/ \([^)]*\)$/, ''), sub: '', body, url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}` } };
+  }
+  const wantFeatured = (rnd = Math.random) => rnd() < .25;
+  // un article de qualité pas encore vu et traduit en français ; null si aucun
+  async function featured(seen) {
+    const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', origin: '*', generator: 'search', gsrsearch: 'incategory:"Featured articles"', gsrsort: 'random', gsrnamespace: '0', gsrlimit: '20', prop: 'langlinks', lllang: 'fr', lllimit: '20' });
+    const l = (await call('en', q)).query?.pages?.filter(p => p.langlinks?.length && !seen.includes(p.title)) || [];
+    return l.length ? { topic: 'Featured articles', title: l[Math.floor(Math.random() * l.length)].title } : null;
   }
   async function get({ topic, title }) {
     const en = await ask('en', title); if (!en) return null;
     const other = en.page.langlinks?.[0]?.title, fr = other ? await ask('fr', other).catch(() => null) : null;
     return { id: 'w-' + Array.from(new TextEncoder().encode(title), b => b.toString(36).padStart(2, '0')).join(''), type: 'memo', skill: 'soft', area: 'know', theme: topic, en: en.words, ...(fr && { fr: fr.words }) };
   }
-  Object.assign(root, { Know: { ALL, EVERY, pick, cut, get } });
+  Object.assign(root, { Know: { ALL, EVERY, pick, wantFeatured, featured, cut, get } });
 })(typeof window === 'undefined' ? module.exports : window);
