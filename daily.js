@@ -85,6 +85,12 @@ foresight|ˈfɔːsaɪt|noun|the ability to see what may happen|prévoyance|Her f
       for (let j = 0; j < 7; j++) out.push(curve(t => [t * 400, 212 + j * 4 + Math.sin(t * 22 + j) * 1.6]));
       return draw(path(out.join('')));
     },
+    book(n) {
+      const c = 15 + n % 5, out = [];
+      for (const s of [-1, 1]) for (let i = 0; i < c; i++) { const u = i / (c - 1), lift = 78 * (1 - u), w = 150 - 26 * (1 - u); out.push(curve(t => [200 + s * t * w, 196 - Math.sin(t * Math.PI * .62) * lift * 1.5 - t * 10 * (1 - u) + 14 * Math.sin(t * Math.PI)], 48)); }
+      out.push('M50 196V206H196Q200 212 204 206H350V196');
+      return draw(path(out.join('')));
+    },
     people(n) { const r = 7 + n % 3, out = []; for (let i = 1; i <= 13; i++) out.push(ring(152, 120, i * r), ring(248, 120, i * r)); return draw(out.join('')); },
   };
   // des illusions d'optique : le biais de l'œil, pour présenter ceux de l'esprit

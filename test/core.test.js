@@ -1,7 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
-const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js'), { News } = require('../news.js'), { Daily } = require('../daily.js');
+const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js'), { News } = require('../news.js'), { Daily } = require('../daily.js'), { Books } = require('../books.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
   const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
@@ -163,5 +163,10 @@ test('édition : mots complets, même choix toute la journée, aucune répétiti
   for (const w of Daily.WORDS) { for (const k of ['id', 'ipa', 'kind', 'means', 'fr', 'ex', 'exFr']) eq.ok(w[k], w.id + ' ' + k); eq.ok(Daily.KINDS[w.kind], w.kind); }
   const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)), pick = d => Daily.at(Daily.WORDS, d, Core.shuffled, 'word').id;
   eq.equal(new Set(days.map(pick)).size, 60); eq.equal(pick(days[3]), pick(days[3])); eq.equal(Daily.at([], days[0], Core.shuffled, 'x'), null);
-  for (const d of days.slice(0, 12)) for (const k of ['word', 'news', 'pm', 'bias', 'people']) { const g = Daily.art(k, d); eq.ok(!/NaN|undefined|style=/.test(g.svg), k); if (k === 'bias') eq.ok(g.note.en && g.note.fr); }
+  for (const d of days.slice(0, 12)) for (const k of ['word', 'news', 'pm', 'bias', 'people', 'book']) { const g = Daily.art(k, d); eq.ok(!/NaN|undefined|style=/.test(g.svg), k); if (k === 'bias') eq.ok(g.note.en && g.note.fr); }
+});
+
+test('livres : complets dans les deux langues, sans doublon', () => {
+  eq.ok(Books.length >= 45); eq.equal(new Set(Books.map(b => b.id)).size, Books.length);
+  for (const b of Books) { eq.ok(b.by && /^(\d{4}|2nd century)$/.test(b.year), b.id); for (const l of ['en', 'fr']) for (const k of ['title', 'idea', 'keep']) eq.ok(b[l][k], b.id + ' ' + l + ' ' + k); }
 });
