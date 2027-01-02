@@ -9,7 +9,7 @@ const { Works } = require('../works.js');
     const r = await fetch('https://en.wikipedia.org/w/api.php?' + q, { headers: { 'user-agent': 'primer-list-check/1.0' } });
     if (!r.ok) { console.log('::error::Wikipedia ' + r.status); process.exit(1); }
     const d = (await r.json()).query, from = Object.fromEntries((d.redirects || []).map(x => [x.to, x.from]));
-    for (const p of d.pages) out.push({ ask: from[p.title] || p.title, title: p.title, missing: !!p.missing, fr: p.langlinks?.[0]?.title || '', image: p.pageimage || '', about: p.description || '' });
+    for (const p of d.pages) out.push({ ask: from[p.title] || p.title, title: p.title, missing: !!p.missing, fr: p.langlinks?.[0]?.title || '', image: /\.svg$/i.test(p.pageimage || '') ? '' : p.pageimage || '', about: p.description || '' });
   }
   const bad = out.filter(o => o.missing || !o.image);
   for (const o of out) console.log([o.missing ? 'ABSENT' : o.image ? 'ok' : 'SANS PHOTO', o.fr ? 'fr' : 'sans fr', o.ask, o.title === o.ask ? '' : '→ ' + o.title, o.about, o.image].join(' | '));

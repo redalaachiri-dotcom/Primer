@@ -457,6 +457,7 @@
     const l = leaves(), keep = Object.fromEntries([...document.querySelectorAll('.page')].map(p => [p.dataset.page, p.scrollTop]));
     view.innerHTML = `<h1 class="hide">Primer, ${new Date().toLocaleDateString(tx('en-GB', 'fr-FR'), { weekday: 'long', day: 'numeric', month: 'long' })}</h1><div class="pages" lang="${L}">${l.map(x => `<section class="page" data-page="${x.id}"><div class="sheet">${x.html}</div></section>`).join('')}</div>
       <div class="foot"><span class="ticks" aria-hidden="true">${l.map(() => '<i></i>').join('')}</span><button id="prev">${tx('Back', 'Retour')}</button><button id="fwd">${tx('Next', 'Suite')}</button></div>`;
+    const pic = $('.page .photo'); if (pic) pic.onerror = () => { pic.closest('figure').innerHTML = Daily.art('work', day).svg; };
     if ($('#keep-work')) $('#keep-work').onclick = () => { change('item/' + ed.work.id, ed.work); edition(); toast(tx('Kept in Hard skills', 'Gardé dans Hard skills')); };
     const box = $('.pages'), pages = [...box.children], ticks = [...document.querySelectorAll('.ticks i')];
     for (const p of pages) p.scrollTop = keep[p.dataset.page] || 0;
