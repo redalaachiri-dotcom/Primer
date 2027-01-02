@@ -2,7 +2,7 @@
 (() => {
   const { esc, formula, dayOf } = Core, $ = (s, r = document) => r.querySelector(s);
   const TYPES = { formule: 'Formula', definition: 'Definition', vocabulaire: 'Vocabulary', memo: 'Memo', biais: 'Bias or law' };
-  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app', SOFT = 'primer.soft', FACTS = 'primer.facts';
+  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app', SOFT = 'primer.soft', FACTS = 'primer.facts', NEWS = 'primer.news';
   const view = $('#view'), sheet = $('#sheet');
 
   // ------------------------------------------------ données sur l'appareil
@@ -65,8 +65,8 @@
   // une saisie en cours n'est jamais effacée par l'arrivée de données
   const refresh = () => { if (!sheet.open && !document.activeElement?.matches('input, select, textarea') && true) { const y = scrollY; render(); scrollTo(0, y); } };
 
-  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a quatre volets. Adresse : #/<pm|bias|people|know|hard>/<section>/…
-  const NAMES = { pm: 'Project Management', bias: 'Bias', people: 'People', know: 'General knowledge', hard: 'Hard skills' }, SOFTS = ['pm', 'bias', 'people', 'know'], isSoft = k => SOFTS.includes(k);
+  // ------------------------------------------------ deux apps, Soft et Hard ; Soft a cinq volets. Adresse : #/<pm|bias|people|know|news|hard>/<section>/…
+  const NAMES = { pm: 'Project Management', bias: 'Bias', people: 'People', know: 'General knowledge', news: 'News', hard: 'Hard skills' }, SOFTS = ['pm', 'bias', 'people', 'know', 'news'], isSoft = k => SOFTS.includes(k);
   const softHome = () => isSoft(read(SOFT)) ? read(SOFT) : 'pm'; // le dernier volet ouvert
   const route = () => location.hash.slice(2).split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
   let app = read(APP) === 'soft' ? softHome() : Object.hasOwn(NAMES, read(APP)) ? read(APP) : '';
@@ -141,7 +141,7 @@
     fact = got; factAt = Date.now(); hunting = false; if (onArticle() && !sheet.open) article();
   }
   const stale = () => Date.now() - factAt >= Know.EVERY;
-  const tick = () => { if (onArticle() && !document.hidden && !sheet.open && stale()) hunt(); };
+  const tick = () => { if (app === 'news' && !document.hidden) freshNews(); if (onArticle() && !document.hidden && !sheet.open && stale()) hunt(); };
   const wiki = u => /^https:\/\/(en|fr)\.wikipedia\.org\/wiki\//.test(u || '') ? `<p class="source"><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${tx('Read on Wikipedia', 'Lire sur Wikipédia')}</a> · CC BY-SA</p>` : '';
   function article() {
     if (!hunting && stale()) { hunt(); return; }
@@ -159,6 +159,36 @@
       if (!kept) $('#keep').onclick = () => { change('item/' + fact.id, fact); article(); toast('Kept in your library'); };
     }
     if ($('#next')) $('#next').onclick = async () => { scrollTo(0, 0); await hunt(); $('#next')?.focus({ preventScroll: true }); };
+  }
+
+  // ------------------------------------------------ news : les titres relevés chaque heure par le robot du dépôt
+  let news = News.read(read(NEWS)), newsAt = 0, newsBusy = false, newsOff = false;
+  const onNews = () => app === 'news' && !sheet.open;
+  async function freshNews(force) {
+    if (newsBusy || !force && Date.now() - newsAt < News.EVERY) return;
+    newsBusy = true; newsAt = Date.now(); let moved = newsOff;
+    try { const d = await News.get(); newsOff = false; moved ||= d.at !== news?.at; news = d; try { localStorage.setItem(NEWS, JSON.stringify(d)); } catch {} }
+    catch { moved = !newsOff; newsOff = true; }
+    newsBusy = false; if (onNews() && (moved || force)) { const y = scrollY; render(); scrollTo(0, y); }
+  }
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 6e4)), h = Math.round(m / 60), d = Math.round(h / 24); return m < 60 ? tx(`${m} min ago`, `il y a ${m} min`) : h < 24 ? tx(`${h} h ago`, `il y a ${h} h`) : tx(d > 1 ? `${d} days ago` : 'yesterday', d > 1 ? `il y a ${d} jours` : 'hier'); };
+  const story1 = i => `<li><a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer"><b lang="en">${esc(i.title)}</b>${i.text ? `<span lang="en">${esc(i.text)}</span>` : ''}<small>${esc(i.source)} · ${ago(i.at)}</small></a></li>`;
+  const newsFoot = () => `<p class="source" role="status">${newsOff ? tx('News cannot be reached. These are the last ones received. ', 'Les nouvelles sont injoignables. Voici les dernières reçues. ') : ''}${tx('Updated', 'Mis à jour')} ${ago(news.at)}${tx('. Articles open on the publisher’s site.', '. Les articles s’ouvrent sur le site du média, en anglais.')}</p>`;
+  function noNews() {
+    freshNews(); if (news) return false;
+    view.innerHTML = newsOff ? '<p class="empty">News cannot be reached. Check your connection.</p><div class="acts"><button class="main" id="next">Try again</button></div>' : '<p class="empty" role="status">Looking for the news…</p>';
+    if ($('#next')) $('#next').onclick = () => { newsOff = false; freshNews(true); render(); };
+    return true;
+  }
+  function paper() {
+    if (noNews()) return;
+    view.innerHTML = `<h1 class="date">${new Date().toLocaleDateString(tx('en-GB', 'fr-FR'), { weekday: 'long', day: 'numeric', month: 'long' })}</h1><div class="paper">` + News.TOPICS.map(t => { const l = news.items.filter(i => i.topic === t.id); return l.length ? `<section><h2>${t.name[L]}</h2><ul class="news">${l.slice(0, 3).map(story1).join('')}</ul>${l.length > 3 ? `<a class="btn" href="${url('library', t.id)}">${tx(`More in ${t.name.en}`, `Plus : ${t.name.fr}`)}</a>` : ''}</section>` : ''; }).join('') + '</div>' + newsFoot();
+  }
+  function topicNews() {
+    if (noNews()) return;
+    const t = News.TOPICS.find(x => x.id === route()[2]), of = k => news.items.filter(i => i.topic === k);
+    view.innerHTML = t ? back(url('library'), tx('Topics', 'Thèmes')) + `<h1 class="tight">${t.name[L]}</h1><ul class="news all">${of(t.id).map(story1).join('')}</ul>` + newsFoot()
+      : `<h1>${tx('Topics', 'Thèmes')}</h1><ul class="rows">${News.TOPICS.filter(x => of(x.id).length).map(x => line(url('library', x.id), x.name[L], of(x.id).length)).join('')}</ul>` + newsFoot();
   }
 
   // carte à retourner : un appui n'importe où, sauf sur un lien ou un texte sélectionné
@@ -310,6 +340,7 @@
   const PAGES = {
     today() {
       if (app === 'know') return article();
+      if (app === 'news') return paper();
       if (app === 'pm') return project();
       if (app === 'bias') return cases();
       if (app === 'people') return moments();
@@ -320,6 +351,7 @@
     },
     library() {
       if (app === 'people') return conversation();
+      if (app === 'news') return topicNews();
       const th = route()[2], l = mine();
       if (th) {
         const g = l.filter(x => x.theme === th);
@@ -390,11 +422,11 @@
     if (Object.hasOwn(NAMES, a)) { if (a !== app) { app = a; } try { localStorage.setItem(APP, JSON.stringify(app)); if (isSoft(app)) localStorage.setItem(SOFT, JSON.stringify(app)); } catch {} }
     else if (app && a !== 'door') { history.replaceState(null, '', url('today')); }
     else { door(); return; }
-    if (!Object.hasOwn(PAGES, section()) || section() === 'tools' && ['people', 'know'].includes(app)) { history.replaceState(null, '', url('today')); hash = location.hash; } // rubrique absente de ce volet
+    if (!Object.hasOwn(PAGES, section()) || section() === 'tools' && ['people', 'know', 'news'].includes(app)) { history.replaceState(null, '', url('today')); hash = location.hash; } // rubrique absente de ce volet
     document.body.dataset.app = isSoft(app) ? 'soft' : 'hard'; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
     const s = Object.hasOwn(PAGES, section()) ? section() : 'today'; PAGES[s]();
     const here = s === 'card' ? 'library' : s;
-    $('nav').innerHTML = [['today', app === 'pm' ? 'Project' : 'Today'], ['library', app === 'people' ? 'Conversations' : 'Library'], ['tools', 'Tools']].filter(([k]) => k !== 'tools' || !['people', 'know'].includes(app)).map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+    $('nav').innerHTML = [['today', app === 'pm' ? 'Project' : 'Today'], ['library', app === 'people' ? 'Conversations' : app === 'news' ? 'Topics' : 'Library'], ['tools', 'Tools']].filter(([k]) => k !== 'tools' || !['people', 'know', 'news'].includes(app)).map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
     // l'autre app s'ouvre à la même rubrique
     $('#apps').innerHTML = [[isSoft(app) ? app : softHome(), 'Soft'], ['hard', 'Hard']].map(([k, t]) => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${t} skills">${t}</a>`).join('');
     $('#side').innerHTML = isSoft(app) ? SOFTS.map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';
@@ -407,7 +439,7 @@
     const v = x ? say(x) : { type: app === 'bias' ? 'biais' : 'definition', theme: section() === 'library' ? route()[2] || '' : '', title: '', sub: '', formula: '', body: '', example: '' };
     open(`<form id="fm" novalidate><div class="top"><h2>${x ? 'Edit card' : 'New card'}</h2><button type="button" class="quiet" data-x>Close</button></div><p class="sub">${x && !x[L] ? `Not translated yet. Write the ${L === 'fr' ? 'French' : 'English'} version here.` : `Text in ${L === 'fr' ? 'French' : 'English'}. Switch language to write the other version.`}</p>
       <div class="two"><label>Type<select name="type">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}"${k === v.type ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label>Section<select name="area">${Object.entries(NAMES).filter(([k]) => k !== 'people').map(([k, t]) => `<option value="${k}"${k === (x ? Core.areaOf(x) : app === 'people' ? 'pm' : app || 'pm') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <label>Section<select name="area">${Object.entries(NAMES).filter(([k]) => !['people', 'news'].includes(k)).map(([k, t]) => `<option value="${k}"${k === (x ? Core.areaOf(x) : ['people', 'news'].includes(app) ? 'pm' : app || 'pm') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <label>Topic<input name="theme" list="ths" value="${esc(v.theme)}" placeholder="PMP, Excel, English…"><datalist id="ths">${themes().map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
       <label>Title<input name="title" value="${esc(v.title)}"></label><label>Abbreviation or translation<input name="sub" value="${esc(v.sub)}"></label>
       <label id="lf">Formula<input name="formula" value="${esc(v.formula)}" placeholder="CPI = EV / AC" autocapitalize="off" autocorrect="off" spellcheck="false"><output class="big-f"></output></label>

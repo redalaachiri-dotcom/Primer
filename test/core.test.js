@@ -1,7 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
-const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js');
+const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js'), { News } = require('../news.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
   const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
@@ -143,4 +143,17 @@ test('people : tout est traduit et relié', () => {
   const guides = People.TALKS.map(t => t.id), phases = Project.PHASES.map(p => p.id); eq.equal(People.SCENES.length + People.ACTS.length, 28);
   for (const s of [...People.SCENES, ...People.ACTS]) { eq.ok(s.best.en && s.best.fr && s.why.en && s.why.fr, s.id); eq.equal(s.extra.length, 0, s.id); }
   for (const s of People.SCENES) eq.ok(guides.includes(s.guide), s.id); for (const s of People.ACTS) eq.ok(phases.includes(s.guide), s.id);
+});
+
+test('news : lit RSS et Atom, nettoie, refuse les liens inconnus', () => {
+  const now = Date.parse('2027-01-02T12:00:00Z'), item = (t, u, d = 'Sat, 02 Jan 2027 08:00:00 GMT', x = '') => `<item><title>${t}</title><description>${x}</description><link>${u}</link><pubDate>${d}</pubDate></item>`;
+  const [a] = News.parse(item('<![CDATA[Rates & <b>prices</b>]]>', 'https://www.bbc.com/news/articles/a1?at_medium=RSS&amp;at_campaign=rss', undefined, '&lt;p&gt;Bread &amp;amp; butter&lt;/p&gt;'));
+  eq.equal(a.title, 'Rates & prices'); eq.equal(a.text, 'Bread & butter'); eq.equal(a.url, 'https://www.bbc.com/news/articles/a1');
+  const [b] = News.parse('<entry><title>New rule</title><link rel="self" href="https://x.y/"/><link rel="alternate" type="text/html" href="https://www.gov.uk/r1"/><summary type="html">Text</summary><updated>2027-01-01T10:00:00+00:00</updated></entry>');
+  eq.equal(b.url, 'https://www.gov.uk/r1'); eq.ok(b.at);
+  const mk = (i, o) => ({ topic: 'business', source: 'BBC News', title: 'T' + i, text: '', url: 'https://www.bbc.com/news/' + i, at: now - i * 1000, feed: 'f', ...o });
+  const out = News.gather([...Array.from({ length: 30 }, (_, i) => mk(i)), mk(99, { feed: 'g' }), mk(1), mk(50, { url: 'javascript:alert(1)' }), mk(51, { url: 'https://evil.test/' }), mk(52, { at: now - 40 * 864e5, feed: 'h' }), mk(53, { at: NaN })], now);
+  eq.equal(out.length, News.PER); eq.ok(out.some(i => i.title === 'T99')); eq.equal(new Set(out.map(i => i.url)).size, out.length); eq.ok(out.every(i => i.url.startsWith('https://www.bbc.com/')));
+  eq.equal(News.parse(item('E', 'https://www.ecb.europa.eu//press/a.html'))[0].url, 'https://www.ecb.europa.eu/press/a.html'); eq.equal(News.gather([mk(1, { url: 'https://www.bbc.co.uk/iplayer/x' })], now).length, 0); eq.equal(News.read({ v: 2 }), null); eq.equal(News.read({ v: 1, at: 1, items: [mk(1), { title: 'x' }, null] }).items.length, 1);
+  for (const f of News.FEEDS) eq.ok(News.TOPICS.some(t => t.id === f.topic));
 });
