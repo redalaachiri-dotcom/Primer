@@ -1,0 +1,54 @@
+{
+ "v": 1,
+ "day": "2027-01-02",
+ "at": 1798898901942,
+ "news": {
+  "topic": "economy",
+  "source": "BBC News",
+  "url": "https://www.bbc.co.uk/news/articles/cmwyywkxe011o",
+  "en": {
+   "title": "Middle East conflict could tip the world closer to recession, economist warns",
+   "text": "If the escalation continues, Professor Mohamed El-Erian sees higher energy costs and mortgage rates as “almost inevitable”.",
+   "why": "Energy sits inside almost every price: materials, transport, site work. An autumn quote may not hold in spring."
+  },
+  "fr": {
+   "title": "Le conflit au Moyen-Orient pourrait rapprocher le monde d’une récession",
+   "text": "Si l’escalade se poursuit, l’économiste Mohamed El-Erian juge « presque inévitable » une hausse du coût de l’énergie et des taux immobiliers.",
+   "why": "L’énergie entre dans presque tous les prix : matériaux, transport, chantier. Un devis d’automne peut être dépassé au printemps."
+  }
+ },
+ "pm": {
+  "en": {
+   "title": "Your supplier’s quote is three months old. Nobody has asked whether it still stands.",
+   "best": "Ask now, before you need the answer.",
+   "why": "Today’s news is a good reason to reopen the risk register. Pick the two purchases most exposed to energy, check how long each price is valid, and note who decides if it rises."
+  },
+  "fr": {
+   "title": "Le devis de ton fournisseur a trois mois. Personne n’a demandé s’il tenait toujours.",
+   "best": "Pose la question maintenant, avant d’avoir besoin de la réponse.",
+   "why": "L’actualité du jour est une bonne raison de rouvrir le registre des risques. Choisis les deux achats les plus sensibles à l’énergie, vérifie la durée de validité de chaque prix et note qui décide en cas de hausse."
+  }
+ },
+ "bias": {
+  "en": {
+   "text": "After a morning of alarming headlines, every risk on the project looks urgent.",
+   "name": "Availability bias",
+   "why": "What comes to mind easily feels more likely. The news makes one danger vivid; it says nothing about the quiet ones, such as a late approval. Read the whole list before changing the order."
+  },
+  "fr": {
+   "text": "Après une matinée de titres alarmants, tous les risques du projet semblent urgents.",
+   "name": "Biais de disponibilité",
+   "why": "Ce qui vient facilement à l’esprit paraît plus probable. L’actualité rend un danger très présent ; elle ne dit rien des plus discrets, comme une validation en retard. Relis toute la liste avant d’en changer l’ordre."
+  }
+ },
+ "word": {
+  "id": "contingency",
+  "ipa": "kənˈtɪndʒənsi",
+  "kind": "noun",
+  "means": "Money or time set aside for a problem that may or may not happen.",
+  "fr": "provision pour aléas, imprévu",
+  "ex": "We kept a five per cent contingency in case energy prices rose.",
+  "exFr": "Nous avions gardé une provision de cinq pour cent au cas où le prix de l’énergie monterait."
+ },
+ "past": []
+}
