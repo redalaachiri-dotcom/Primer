@@ -9,6 +9,7 @@ Deux apps en une, Soft skills et Hard skills : une lecture détendue, avec des f
 - `project.js` : carte du projet (phases, étapes, dessin du pont)
 - `people.js` : guides de conversation et situations à lire
 - `daily.js` : l'édition du jour (mots, gravures, choix par date)
+- `brief.js` : l'édition écrite chaque matin par Claude, lue sur la branche `claude/daily` ; consignes dans `tools/BRIEF.md`
 - `books.js` : les livres du jour
 - `works.js` : la liste des ouvrages ; `tools/works.js` prépare textes et photos sur la branche `works`
 - `news.js` : sources et lecture des nouvelles ; `tools/news.js` les relève chaque heure (`.github/workflows/news.yml`) et les dépose sur la branche `news`

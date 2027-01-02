@@ -1,6 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
+const { Brief } = require('../brief.js');
 const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js'), { News } = require('../news.js'), { Daily } = require('../daily.js'), { Books } = require('../books.js'), { Works } = require('../works.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
@@ -177,4 +178,15 @@ test('ouvrage du jour : passe au suivant si l’article ou la photo manque, refu
   const real = globalThis.fetch, items = { B: { ...item('B'), photo: null }, C: item('C', 'https://evil.test/c.jpg'), D: item('D') }, seq = l => k => ({ id: l[k] }); let ok = true;
   globalThis.fetch = async () => ({ ok, status: 500, json: async () => ({ items }) });
   try { const d = await Works.get(seq(['A', 'B', 'C', 'D'])); eq.equal(d.id, 'D'); eq.equal(Core.areaOf(d), 'hard'); eq.equal(await Works.get(seq(['A', 'B'])), null); ok = false; await eq.rejects(Works.get(seq(['D']))); } finally { globalThis.fetch = real; }
+});
+
+test('édition écrite par Claude : complète, à la bonne date, sinon ignorée', async () => {
+  const two = m => ({ en: Object.fromEntries(Object.keys(m).map(k => [k, 'x'])), fr: Object.fromEntries(Object.keys(m).map(k => [k, 'x'])) }), tools = { News, Daily };
+  const mk = o => ({ v: 1, day: '2027-01-02', news: { topic: 'economy', source: 'BBC News', url: 'https://www.bbc.co.uk/news/articles/a', ...two(Brief.PAGES.news) }, pm: two(Brief.PAGES.pm), bias: two(Brief.PAGES.bias), word: { ...Object.fromEntries(Object.keys(Brief.WORD).map(k => [k, 'x'])), kind: 'noun' }, ...o });
+  eq.deepEqual(Brief.faults(mk(), tools), []);
+  const no = (o, re) => eq.match(Brief.faults(mk(o), tools).join(), re);
+  no({ v: 2 }, /v doit/); no({ day: 'x' }, /day/); no({ pm: null }, /pm\.en\.title/); no({ news: { ...mk().news, url: 'https://evil.test/' } }, /url/); no({ news: { ...mk().news, topic: 'x' } }, /topic/); no({ word: { ...mk().word, kind: 'toString' } }, /kind/);
+  no({ bias: { ...mk().bias, en: { ...mk().bias.en, why: 'x'.repeat(900) } } }, /maximum/); no({ bias: { ...mk().bias, en: { ...mk().bias.en, why: '<b>' } } }, /balises/); eq.ok(Brief.faults(null, tools).length);
+  const real = globalThis.fetch; let b = mk(), ok = true; globalThis.fetch = async () => ({ ok, json: async () => b });
+  try { eq.equal((await Brief.get('2027-01-02', tools)).word.kind, 'noun'); eq.equal(await Brief.get('2027-01-03', tools), null); b = mk({ pm: {} }); eq.equal(await Brief.get('2027-01-02', tools), null); ok = false; eq.equal(await Brief.get('2027-01-02', tools), null); } finally { globalThis.fetch = real; }
 });

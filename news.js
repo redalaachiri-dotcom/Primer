@@ -53,5 +53,5 @@
     if (!r.ok) throw new Error('News answered ' + r.status);
     const d = read(await r.json()); if (!d?.items.length) throw new Error('No news'); return d;
   }
-  Object.assign(root, { News: { TOPICS, FEEDS, EVERY, PER, URL_NEWS, parse, gather, read, get, cut } });
+  Object.assign(root, { News: { TOPICS, FEEDS, HOSTS, EVERY, PER, URL_NEWS, parse, gather, read, get, cut } });
 })(typeof window === 'undefined' ? module.exports : window);
