@@ -1,0 +1,16 @@
+# Vérifie la liste des ouvrages quand elle change.
+name: Works
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['works.js', 'tools/check-works.js', '.github/workflows/works.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/check-works.js

@@ -65,5 +65,5 @@
     }
     return `<svg class="rosette" viewBox="-260 -260 520 520" aria-hidden="true"><path d="${out.join('')}"/></svg>`;
   }
-  Object.assign(root, { Know: { ALL, EVERY, pick, wantFeatured, featured, rosette, cut, get } });
+  Object.assign(root, { Know: { ALL, EVERY, pick, wantFeatured, featured, rosette, cut, call, get } });
 })(typeof window === 'undefined' ? module.exports : window);

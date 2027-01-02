@@ -393,7 +393,7 @@
       if (!raw) { view.innerHTML = back(url('library'), 'Library') + '<p class="empty">This card is not on this device.</p>' + hintSync(); return; }
       if (Core.areaOf(raw) !== app) { history.replaceState(null, '', `#/${Core.areaOf(raw)}/card/${encodeURIComponent(id)}`); hash = location.hash; leave = null; render(); return; }
       const x = say(raw), c = CALCS.find(k => k.cards?.some(s => 's-' + s === id)), nb = near(raw), note = db.rec['note/' + id]?.v || '', src = raw[L]?.source || raw.fr?.source, run = mine().filter(i => i.theme === raw.theme), after = run.length > 1 && run[(run.findIndex(i => i.id === id) + 1) % run.length];
-      view.innerHTML = back(url('library', raw.theme), Core.topic(raw.theme).name) + `<article class="full" lang="${L}"><h1>${esc(x.title)}</h1>${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}</article>
+      view.innerHTML = back(url('library', raw.theme), Core.topic(raw.theme).name) + `<article class="full" lang="${L}"><h1>${esc(x.title)}</h1>${Works.good(raw.photo) ? photo(raw.photo, x.title) : ''}${x.sub ? `<p class="sub">${esc(x.sub)}</p>` : ''}${content(x)}</article>
         ${c ? '<section class="calc"><h2>Calculate</h2><div class="mount"></div></section>' : ''}<div lang="${L}">${tips(x)}</div>${field(raw)}
         ${nb.length ? `<section><h2>Related</h2>${rows(nb)}</section>` : ''}
         <section><h2><label for="note">My notes</label></h2><textarea id="note" rows="2" placeholder="Write what you want to remember">${esc(note)}</textarea></section>
@@ -411,12 +411,12 @@
   let hash = location.hash, leave = null;
   // premier lancement : on choisit son app ; ensuite, Primer rouvre la dernière
   // ------------------------------------------------ l'édition du jour : une idée par écran, puis une fin
-  let ed = read(EDITION), edBusy = false, leafAt = '';
+  let ed = read(EDITION), edBusy = false, edTried = '', edLast = 0, leafAt = '';
   const onEdition = () => document.body.dataset.app === 'edition';
   const keepEd = () => { try { localStorage.setItem(EDITION, JSON.stringify(ed)); } catch {} };
   // la nouvelle et l'article du jour viennent d'Internet ; une fois choisis, ils ne changent plus de la journée
   async function fillEdition() {
-    if (edBusy || ed.news && ed.fact) return; edBusy = true; const day = ed.day;
+    if (edBusy || ed.news && ed.fact && ed.work) return; edBusy = true; const day = ed.day;
     const getNews = async () => {
       if (ed.news) return; await freshNews(); const l = news?.items.filter(i => i.text) || [], n = Daily.number(day);
       const order = News.TOPICS.map((t, k) => News.TOPICS[(k + n) % News.TOPICS.length].id), now = Date.now();
@@ -426,14 +426,17 @@
       if (ed.fact) return;
       try { for (let i = 0; i < 3; i++) { const t = Know.pick(facts.seen), x = await Know.get(t); if (t.fresh) facts.seen = []; facts.seen.push(t.title); if (x) { facts.past = [x, ...facts.past].slice(0, 20); try { localStorage.setItem(FACTS, JSON.stringify(facts)); } catch {} return x; } } } catch {}
     };
-    const [n, x] = await Promise.all([getNews(), getFact()]); edBusy = false;
+    const getWork = async () => ed.work ? null : Works.get(day, k => Daily.at(Works.LIST, day, Core.shuffled, 'work', k * 31), Know).catch(() => null);
+    const [n, x, v] = await Promise.all([getNews(), getFact(), getWork()]); edBusy = false;
     if (ed.day !== day) return fillEdition();
-    if (n) ed.news = n; if (x) ed.fact = x; ed.tried = true; if (n || x) keepEd(); if (onEdition() && !sheet.open) edition();
+    if (n) ed.news = n; if (x) ed.fact = x; if (v) ed.work = v; edTried = day; if (n || x || v) keepEd(); if (onEdition() && !sheet.open) edition();
   }
+  // une photo de Wikimedia Commons, avec son auteur et sa licence
+  const photo = (p, alt) => `<img class="photo" src="${esc(p.src)}" width="${+p.w}" height="${+p.h}" alt="${esc(alt)}" referrerpolicy="no-referrer" decoding="async"><p class="credit"><a href="${esc(p.page)}" target="_blank" rel="noopener noreferrer">${esc(['Photo', p.by, p.license].filter(Boolean).join(' · '))}</a></p>`;
   function leaves() {
     const day = ed.day, pick = (l, salt) => Daily.at(l, day, Core.shuffled, salt), out = [], more = (h, t) => `<p class="source"><a href="${h}">${t}</a></p>`;
     const add = (id, label, body, fig) => { const g = fig || Daily.art(id, day); out.push({ id, html: `<figure>${g.svg}${g.note ? `<figcaption>${g.note[L]}</figcaption>` : ''}</figure><div class="words"><p class="label">${label}</p>${body}</div>` }); };
-    const wait = (en, fr) => `<p class="empty">${ed.tried ? tx(`${en} will appear here when the connection is back.`, `${fr} s’affichera ici au retour de la connexion.`) : tx('One moment…', 'Un instant…')}</p>`;
+    const wait = (en, fr) => `<p class="empty">${edTried === day ? tx(`${en} will appear here when the connection is back.`, `${fr} s’affichera ici au retour de la connexion.`) : tx('One moment…', 'Un instant…')}</p>`;
     const told = s => `<h2 class="tale">${esc(s.text[L])}</h2><p class="body"><b>${esc(s.best[L])}</b></p><p class="body">${esc(s.why[L])}</p>`;
     const w = pick(Daily.WORDS, 'word');
     add('word', tx('Word of the day', 'Le mot du jour'), `<h2 lang="en">${esc(w.id)}</h2><p class="sub"><span lang="en">/${esc(w.ipa)}/</span> · ${tx(w.kind, Daily.KINDS[w.kind])}</p><p class="body" lang="en">${esc(w.means)}</p><p class="body inf"><small>${tx('In French', 'En français')}</small><span lang="fr">${esc(w.fr)}</span></p><p class="quote" lang="en">${esc(w.ex)}</p>${L === 'fr' ? `<p class="sub" lang="fr">${esc(w.exFr)}</p>` : ''}`);
@@ -444,15 +447,17 @@
     if (c) { const t = s[L] || s.en; add('bias', tx('A trap for the mind', 'Un piège de l’esprit'), `<h2 class="tale">${esc(t.text)}</h2><p class="body"><b>${esc(say(c).title)}.</b> ${esc(t.why)}</p>${more('#/bias/card/' + encodeURIComponent(c.id), tx('Read about this bias', 'Lire sur ce biais'))}`); }
     const q = pick(People.SCENES, 'people'); add('people', tx('With people', 'Avec les gens'), told(q) + more('#/people/library/' + q.guide, tx('Read the guide: ', 'Lire le guide : ') + esc(People.TALKS.find(t => t.id === q.guide).name[L])));
     const b = pick(Books, 'book'), bk = b[L]; add('book', tx('Book of the day', 'Le livre du jour'), `<h2 class="tale"${L === 'fr' && bk.own ? ' lang="en"' : ''}>${esc(bk.title)}</h2><p class="sub">${esc(b.by)} · ${L === 'fr' && b.year === '2nd century' ? 'IIe siècle' : esc(b.year)}${L === 'fr' && !bk.own && b.en.title !== bk.title ? `<br><span lang="en">${esc(b.en.title)}</span>` : ''}</p><p class="body">${esc(bk.idea)}</p><p class="quote">${esc(bk.keep)}</p><p class="source"><a href="https://openlibrary.org/search?${esc(new URLSearchParams({ q: b.en.title + ' ' + b.by.split(',')[0] }))}" target="_blank" rel="noopener noreferrer">${tx('Find this book', 'Trouver ce livre')}</a></p>`);
+    const o = ed.work, ow = o && say(o); add('work', tx('Structure of the day', 'L’ouvrage du jour'), o ? `<div lang="${o[L] ? L : 'en'}"><h2>${esc(ow.title)}</h2><p class="body">${esc(ow.body)}</p></div>${wiki(ow.url)}<p class="source">${list().some(i => i.id === o.id) ? `<a href="#/hard/card/${encodeURIComponent(o.id)}">${tx('Kept in Hard skills', 'Gardé dans Hard skills')}</a>` : `<button id="keep-work">${tx('Keep this page', 'Garder cette page')}</button>`}</p>` : wait('The structure of the day', 'L’ouvrage du jour'), o && Works.good(o.photo) ? { svg: photo(o.photo, ow.title) } : null);
     const k = ed.fact && say(ed.fact); add('fact', tx('Did you know', 'Le savais-tu'), k ? `<div lang="${ed.fact[L] ? L : 'en'}"><h2>${esc(k.title)}</h2><p class="body">${esc(k.body)}</p></div>${wiki(k.url)}` : wait('The discovery of the day', 'La découverte du jour'), { svg: Know.rosette(ed.fact?.theme || '', ed.fact?.en.title || day).replace('class="rosette"', 'class="art round"') });
     out.push({ id: 'end', html: `<div class="words end-page"><h2>${tx('That is all for today.', 'C’est tout pour aujourd’hui.')}</h2><p class="body">${tx('The next edition comes tomorrow.', 'La prochaine édition arrive demain.')}</p><p class="source"><a href="#/index">${tx('Browse everything', 'Tout parcourir')}</a></p></div>` });
     return out;
   }
   function edition() {
-    const day = dayOf(); if (ed?.day !== day) { ed = { day, news: null, fact: null }; leafAt = ''; }
+    const day = dayOf(); if (ed?.day !== day) { ed = { day, news: null, fact: null, work: null }; leafAt = ''; }
     const l = leaves(), keep = Object.fromEntries([...document.querySelectorAll('.page')].map(p => [p.dataset.page, p.scrollTop]));
     view.innerHTML = `<h1 class="hide">Primer, ${new Date().toLocaleDateString(tx('en-GB', 'fr-FR'), { weekday: 'long', day: 'numeric', month: 'long' })}</h1><div class="pages" lang="${L}">${l.map(x => `<section class="page" data-page="${x.id}"><div class="sheet">${x.html}</div></section>`).join('')}</div>
       <div class="foot"><span class="ticks" aria-hidden="true">${l.map(() => '<i></i>').join('')}</span><button id="prev">${tx('Back', 'Retour')}</button><button id="fwd">${tx('Next', 'Suite')}</button></div>`;
+    if ($('#keep-work')) $('#keep-work').onclick = () => { change('item/' + ed.work.id, ed.work); edition(); toast(tx('Kept in Hard skills', 'Gardé dans Hard skills')); };
     const box = $('.pages'), pages = [...box.children], ticks = [...document.querySelectorAll('.ticks i')];
     for (const p of pages) p.scrollTop = keep[p.dataset.page] || 0;
     const here = () => Math.min(pages.length - 1, Math.max(0, Math.round(box.scrollLeft / (box.clientWidth || 1))));
@@ -464,7 +469,7 @@
     const keys = e => { if (sheet.open || !onEdition()) return; if (e.key === 'ArrowRight') to(Math.min(pages.length - 1, here() + 1)); else if (e.key === 'ArrowLeft') to(Math.max(0, here() - 1)); }, size = () => { const k = Math.max(0, pages.findIndex(p => p.dataset.page === leafAt)); box.scrollLeft = k * box.clientWidth; };
     window.onkeydown = keys; window.onresize = size;
     leave = () => { clearTimeout(w); window.onkeydown = window.onresize = null; };
-    if (!ed.news || !ed.fact) { if (!ed.tried || navigator.onLine && Date.now() - (ed.last || 0) > 6e4) { ed.last = Date.now(); fillEdition(); } }
+    if (!ed.news || !ed.fact || !ed.work) { if (edTried !== day || navigator.onLine && Date.now() - edLast > 6e4) { edLast = Date.now(); fillEdition(); } }
   }
   // tout le reste, sur une seule page
   function index() {
@@ -559,7 +564,7 @@
   $('#add').onclick = () => edit(); $('#sync').onclick = settings;
   addEventListener('hashchange', () => { if (sheet.open) shut(); hash = location.hash; const y = linked ? 0 : spots[hash] || 0; linked = false; render(); scrollTo(0, y); });
   addEventListener('storage', e => { if (e.key === DATA) { const d = read(DATA); if (Core.isData(d)) { db = Core.merge(db, d); refresh(); } } });
-  addEventListener('online', () => { if (ed) ed.last = 0; newsAt = 0; if (onEdition() && !sheet.open) edition(); sync(); });
+  addEventListener('online', () => { edLast = 0; newsAt = 0; if (onEdition() && !sheet.open) edition(); sync(); });
   addEventListener('pagehide', () => leave?.());
   let shown = dayOf();
   document.addEventListener('visibilitychange', () => { if (document.hidden) { leave?.(); return; } if (dayOf() !== shown) { shown = dayOf(); refresh(); } tick(); sync(); });

@@ -66,7 +66,7 @@ foresight|ˈfɔːsaɪt|noun|the ability to see what may happen|prévoyance|Her f
 
   // un rang par jour ; chaque liste est parcourue en entier avant de recommencer
   const number = day => Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
-  const at = (list, day, shuffle, salt) => { const l = shuffle(list, 'edition ' + salt); return l.length ? l[number(day) % l.length] : null; };
+  const at = (list, day, shuffle, salt, skip = 0) => { const l = shuffle(list, 'edition ' + salt); return l.length ? l[(number(day) + skip) % l.length] : null; };
 
   // ---- gravures : traits fins, calculés
   const f = n => n.toFixed(1), path = d => `<path d="${d}"/>`, ring = (x, y, r) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}"/>`, draw = s => `<svg class="art" viewBox="0 0 400 240" aria-hidden="true">${s}</svg>`;
@@ -89,6 +89,12 @@ foresight|ˈfɔːsaɪt|noun|the ability to see what may happen|prévoyance|Her f
       const c = 15 + n % 5, out = [];
       for (const s of [-1, 1]) for (let i = 0; i < c; i++) { const u = i / (c - 1), lift = 78 * (1 - u), w = 150 - 26 * (1 - u); out.push(curve(t => [200 + s * t * w, 196 - Math.sin(t * Math.PI * .62) * lift * 1.5 - t * 10 * (1 - u) + 14 * Math.sin(t * Math.PI)], 48)); }
       out.push('M50 196V206H196Q200 212 204 206H350V196');
+      return draw(path(out.join('')));
+    },
+    work(n) { // un pont en arc
+      const c = 14 + n % 5, out = ['M0 92H400M0 97H400'];
+      for (let j = 0; j < 5; j++) out.push(curve(t => [40 + j * 2 + t * (320 - j * 4), 205 - Math.sin(t * Math.PI) * (104 - j * 3)]));
+      for (let i = 1; i < c; i++) { const t = i / c, x = 40 + t * 320; out.push(`M${f(x)} 97V${f(205 - Math.sin(t * Math.PI) * 104)}`); }
       return draw(path(out.join('')));
     },
     people(n) { const r = 7 + n % 3, out = []; for (let i = 1; i <= 13; i++) out.push(ring(152, 120, i * r), ring(248, 120, i * r)); return draw(out.join('')); },
