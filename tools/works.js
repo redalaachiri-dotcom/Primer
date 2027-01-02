@@ -12,28 +12,44 @@ globalThis.fetch = async (u, o = {}) => {
   }
 };
 const bare = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, '’').replace(/&quot;/g, '"').replace(/&\w+;/g, ' ').replace(/\s+/g, ' ').trim();
-async function photo(title, id) {
-  const q = o => Know.call('en', new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', ...o }));
-  const p = (await q({ redirects: '1', titles: title, prop: 'pageimages', piprop: 'name', pilicense: 'free' })).query?.pages?.[0];
-  if (!p?.pageimage || /\.svg$/i.test(p.pageimage)) throw new Error('pas de photo'); // un .svg est un logo ou une carte
-  const i = (await q({ titles: 'File:' + p.pageimage, prop: 'imageinfo', iiprop: 'url|extmetadata|mime', iiurlwidth: '960', iiextmetadatafilter: 'Artist|LicenseShortName' })).query?.pages?.[0]?.imageinfo?.[0];
-  if (!i) throw new Error('fichier introuvable : ' + p.pageimage);
-  const r = await fetch(i.thumburl || i.url); if (!r.ok) throw new Error('photo ' + r.status);
-  const type = r.headers.get('content-type') || '', ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type.split(';')[0]]; if (!ext) throw new Error('type ' + type);
-  const b = Buffer.from(await r.arrayBuffer()), name = id + '.' + ext; fs.writeFileSync(path.join(dir, name), b);
-  return { src: Works.BASE + name, w: i.thumbwidth || i.width, h: i.thumbheight || i.height, page: i.descriptionurl, by: bare(i.extmetadata?.Artist?.value).slice(0, 60), license: bare(i.extmetadata?.LicenseShortName?.value).slice(0, 30) };
+// plusieurs titres par demande ; rend { titre demandé : page }, renvois suivis
+async function pages(lang, titles, size, o) {
+  const out = {};
+  for (let i = 0; i < titles.length; i += size) {
+    const part = titles.slice(i, i + size); let more = {};
+    do {
+      const d = await Know.call(lang, new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', redirects: '1', titles: part.join('|'), ...o, ...more }));
+      const to = Object.fromEntries([...(d.query.normalized || []), ...(d.query.redirects || [])].map(x => [x.from, x.to])), end = t => { for (let k = 0; k < 4 && to[t]; k++) t = to[t]; return t; }, by = Object.fromEntries(d.query.pages.map(x => [x.title, x]));
+      for (const t of part) out[t] = { ...out[t], ...by[end(t)] };
+      more = d.continue;
+    } while (more);
+  }
+  return out;
+}
+const words = (lang, p) => { const body = Know.cut(p?.extract); return !p || p.missing || body.length < 60 ? null : { title: p.title.replace(/ \([^)]*\)$/, ''), sub: '', body, url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}` }; };
+async function photo(f, n) {
+  if (!f) throw new Error('pas de photo');
+  const r = await fetch(f.thumburl || f.url); if (!r.ok) throw new Error('photo ' + r.status);
+  const type = (r.headers.get('content-type') || '').split(';')[0], ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[type]; if (!ext) throw new Error('type ' + type);
+  const file = String(n).padStart(3, '0') + '.' + ext; fs.writeFileSync(path.join(dir, file), Buffer.from(await r.arrayBuffer()));
+  return { src: Works.BASE + file, w: f.thumbwidth || f.width, h: f.thumbheight || f.height, page: f.descriptionurl, by: bare(f.extmetadata?.Artist?.value).slice(0, 60), license: bare(f.extmetadata?.LicenseShortName?.value).slice(0, 30) };
 }
 (async () => {
-  fs.mkdirSync(dir, { recursive: true }); const items = {}, bad = [];
-  for (const [n, { id }] of Works.LIST.entries()) {
+  fs.mkdirSync(dir, { recursive: true }); const items = {}, bad = [], names = Works.LIST.map(w => w.id), text = { prop: 'extracts', exintro: '1', explaintext: '1', exlimit: '20' };
+  const en = await pages('en', names, 20, { ...text, prop: 'extracts|langlinks|pageimages', lllang: 'fr', lllimit: '50', piprop: 'name', pilicense: 'free', pilimit: '50' });
+  const other = n => en[n].langlinks?.[0]?.title, pic = n => en[n].pageimage && !/\.svg$/i.test(en[n].pageimage) ? 'File:' + en[n].pageimage.replace(/_/g, ' ') : ''; // un .svg est un logo ou une carte
+  const fr = await pages('fr', names.map(other).filter(Boolean), 20, text);
+  const files = await pages('en', names.map(pic).filter(Boolean), 40, { prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '960', iiextmetadatafilter: 'Artist|LicenseShortName' });
+  console.log('textes lus');
+  for (const [n, id] of names.entries()) {
     try {
-      const x = await Know.get({ topic: 'Structures', title: id }); if (!x) throw new Error('article absent ou trop court');
-      const { area, ...rest } = x, y = { ...rest, skill: 'hard', photo: await photo(id, String(n).padStart(3, '0')) };
+      const e = words('en', en[id]), f = words('fr', fr[other(id)]); if (!e) throw new Error('article absent ou trop court');
+      const y = { id: 'w-' + Array.from(new TextEncoder().encode(id), b => b.toString(36).padStart(2, '0')).join(''), type: 'memo', skill: 'hard', theme: 'Structures', en: e, ...(f && { fr: f }), photo: await photo(files[pic(id)]?.imageinfo?.[0], n) };
       if (!Works.good(y.photo)) throw new Error('photo refusée ' + JSON.stringify(y.photo));
-      items[id] = y; console.log('ok', x.fr ? 'fr' : '--', id);
+      items[id] = y; console.log('ok', f ? 'fr' : '--', id);
     } catch (e) { bad.push(id); console.log('ÉCHEC', id, ':', e.message); }
   }
   fs.writeFileSync(path.join(dir, 'works.json'), JSON.stringify({ v: 1, items }));
   console.log(Object.keys(items).length, 'prêts,', bad.length, 'en échec');
-  if (Object.keys(items).length < Works.LIST.length * .8) process.exit(1); // on garde l'ancienne version plutôt qu'une liste trouée
+  if (Object.keys(items).length < names.length * .8) process.exit(1); // on garde l'ancienne version plutôt qu'une liste trouée
 })();

@@ -7,7 +7,9 @@ on:
     paths: ['works.js', 'tools/works.js', '.github/workflows/works.yml']
 permissions:
   contents: write
-concurrency: works
+concurrency:
+  group: works
+  cancel-in-progress: true
 jobs:
   works:
     runs-on: ubuntu-latest
