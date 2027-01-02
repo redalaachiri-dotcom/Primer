@@ -1,7 +1,7 @@
 const test = require('node:test'), eq = require('node:assert/strict');
 const { Core } = require('../core.js'), { SEEDS } = require('../content.js');
 global.Core = Core;
-const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js'), { News } = require('../news.js');
+const { Sync } = require('../sync.js'), { Calc } = require('../calc.js'), { Know } = require('../know.js'), { Project } = require('../project.js'), { People } = require('../people.js'), { News } = require('../news.js'), { Daily } = require('../daily.js');
 
 test('fusion : la plus récente gagne, dans les deux sens, suppression comprise', () => {
   const a = Core.put(Core.put(Core.empty(), 'item/x', { title: 'A' }, 10), 'fav/y', true, 10);
@@ -156,4 +156,12 @@ test('news : lit RSS et Atom, nettoie, refuse les liens inconnus', () => {
   eq.equal(out.length, News.PER); eq.ok(out.some(i => i.title === 'T99')); eq.equal(new Set(out.map(i => i.url)).size, out.length); eq.ok(out.every(i => i.url.startsWith('https://www.bbc.com/')));
   eq.equal(News.parse(item('E', 'https://www.ecb.europa.eu//press/a.html'))[0].url, 'https://www.ecb.europa.eu/press/a.html'); eq.equal(News.gather([mk(1, { url: 'https://www.bbc.co.uk/iplayer/x' })], now).length, 0); eq.equal(News.read({ v: 2 }), null); eq.equal(News.read({ v: 1, at: 1, items: [mk(1), { title: 'x' }, null] }).items.length, 1);
   for (const f of News.FEEDS) eq.ok(News.TOPICS.some(t => t.id === f.topic));
+});
+
+test('édition : mots complets, même choix toute la journée, aucune répétition avant la fin de la liste', () => {
+  eq.equal(Daily.WORDS.length, 60); eq.equal(new Set(Daily.WORDS.map(w => w.id)).size, 60);
+  for (const w of Daily.WORDS) { for (const k of ['id', 'ipa', 'kind', 'means', 'fr', 'ex', 'exFr']) eq.ok(w[k], w.id + ' ' + k); eq.ok(Daily.KINDS[w.kind], w.kind); }
+  const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10)), pick = d => Daily.at(Daily.WORDS, d, Core.shuffled, 'word').id;
+  eq.equal(new Set(days.map(pick)).size, 60); eq.equal(pick(days[3]), pick(days[3])); eq.equal(Daily.at([], days[0], Core.shuffled, 'x'), null);
+  for (const d of days.slice(0, 12)) for (const k of ['word', 'news', 'pm', 'bias', 'people']) { const g = Daily.art(k, d); eq.ok(!/NaN|undefined|style=/.test(g.svg), k); if (k === 'bias') eq.ok(g.note.en && g.note.fr); }
 });

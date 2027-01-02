@@ -2,7 +2,7 @@
 (() => {
   const { esc, formula, dayOf } = Core, $ = (s, r = document) => r.querySelector(s);
   const TYPES = { formule: 'Formula', definition: 'Definition', vocabulaire: 'Vocabulary', memo: 'Memo', biais: 'Bias or law' };
-  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', APP = 'primer.app', SOFT = 'primer.soft', FACTS = 'primer.facts', NEWS = 'primer.news';
+  const DATA = 'primer.data', CFG = 'primer.github', LANG = 'primer.lang', PACKS = 'primer.packs', SOFT = 'primer.soft', FACTS = 'primer.facts', NEWS = 'primer.news', EDITION = 'primer.edition';
   const view = $('#view'), sheet = $('#sheet');
 
   // ------------------------------------------------ données sur l'appareil
@@ -69,7 +69,7 @@
   const NAMES = { pm: 'Project Management', bias: 'Bias', people: 'People', know: 'General knowledge', news: 'News', hard: 'Hard skills' }, SOFTS = ['pm', 'bias', 'people', 'know', 'news'], isSoft = k => SOFTS.includes(k);
   const softHome = () => isSoft(read(SOFT)) ? read(SOFT) : 'pm'; // le dernier volet ouvert
   const route = () => location.hash.slice(2).split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
-  let app = read(APP) === 'soft' ? softHome() : Object.hasOwn(NAMES, read(APP)) ? read(APP) : '';
+  let app = '';
   const section = () => route()[1] || 'today', url = (...p) => '#/' + [app, ...p].map(encodeURIComponent).join('/');
   const go = (...p) => { const h = url(...p); if (location.hash === h) render(); else location.hash = h; };
   const inArea = k => list().filter(x => Core.areaOf(x) === k), mine = () => inArea(app);
@@ -410,25 +410,87 @@
   const { CALCS } = Calc, F = { q: '' };
   let hash = location.hash, leave = null;
   // premier lancement : on choisit son app ; ensuite, Primer rouvre la dernière
-  function door() {
-    document.body.dataset.app = 'door';
-    const door = (k, t, n) => `<a href="#/${k}/today"><b>${t}</b><span>${n} cards</span></a>`;
-    view.innerHTML = `<h1 class="date">Primer</h1><div class="doors">${door(softHome(), 'Soft skills', SOFTS.reduce((n, k) => n + inArea(k).length, 0))}${door('hard', 'Hard skills', inArea('hard').length)}</div>`;
+  // ------------------------------------------------ l'édition du jour : une idée par écran, puis une fin
+  let ed = read(EDITION), edBusy = false, leafAt = '';
+  const onEdition = () => document.body.dataset.app === 'edition';
+  const keepEd = () => { try { localStorage.setItem(EDITION, JSON.stringify(ed)); } catch {} };
+  // la nouvelle et l'article du jour viennent d'Internet ; une fois choisis, ils ne changent plus de la journée
+  async function fillEdition() {
+    if (edBusy || ed.news && ed.fact) return; edBusy = true; const day = ed.day;
+    const getNews = async () => {
+      if (ed.news) return; await freshNews(); const l = news?.items.filter(i => i.text) || [], n = Daily.number(day);
+      const order = News.TOPICS.map((t, k) => News.TOPICS[(k + n) % News.TOPICS.length].id), now = Date.now();
+      return order.map(t => l.find(i => i.topic === t && now - i.at < 36 * 36e5)).find(Boolean) || l.slice().sort((x, y) => y.at - x.at)[0];
+    };
+    const getFact = async () => {
+      if (ed.fact) return;
+      try { for (let i = 0; i < 3; i++) { const t = Know.pick(facts.seen), x = await Know.get(t); if (t.fresh) facts.seen = []; facts.seen.push(t.title); if (x) { facts.past = [x, ...facts.past].slice(0, 20); try { localStorage.setItem(FACTS, JSON.stringify(facts)); } catch {} return x; } } } catch {}
+    };
+    const [n, x] = await Promise.all([getNews(), getFact()]); edBusy = false;
+    if (ed.day !== day) return fillEdition();
+    if (n) ed.news = n; if (x) ed.fact = x; ed.tried = true; if (n || x) keepEd(); if (onEdition() && !sheet.open) edition();
+  }
+  function leaves() {
+    const day = ed.day, pick = (l, salt) => Daily.at(l, day, Core.shuffled, salt), out = [], more = (h, t) => `<p class="source"><a href="${h}">${t}</a></p>`;
+    const add = (id, label, body, fig) => { const g = fig || Daily.art(id, day); out.push({ id, html: `<figure>${g.svg}${g.note ? `<figcaption>${g.note[L]}</figcaption>` : ''}</figure><div class="words"><p class="label">${label}</p>${body}</div>` }); };
+    const wait = (en, fr) => `<p class="empty">${ed.tried ? tx(`${en} will appear here when the connection is back.`, `${fr} s’affichera ici au retour de la connexion.`) : tx('One moment…', 'Un instant…')}</p>`;
+    const told = s => `<h2 class="tale">${esc(s.text[L])}</h2><p class="body"><b>${esc(s.best[L])}</b></p><p class="body">${esc(s.why[L])}</p>`;
+    const w = pick(Daily.WORDS, 'word');
+    add('word', tx('Word of the day', 'Le mot du jour'), `<h2 lang="en">${esc(w.id)}</h2><p class="sub"><span lang="en">/${esc(w.ipa)}/</span> · ${tx(w.kind, Daily.KINDS[w.kind])}</p><p class="body" lang="en">${esc(w.means)}</p><p class="body inf"><small>${tx('In French', 'En français')}</small><span lang="fr">${esc(w.fr)}</span></p><p class="quote" lang="en">${esc(w.ex)}</p>${L === 'fr' ? `<p class="sub" lang="fr">${esc(w.exFr)}</p>` : ''}`);
+    const n = ed.news; add('news', n ? News.TOPICS.find(t => t.id === n.topic)?.name[L] || 'News' : tx('News', 'Actualité'), n ? `<h2 class="tale" lang="en">${esc(n.title)}</h2><p class="body" lang="en">${esc(n.text)}</p><p class="sub">${esc(n.source)} · ${ago(n.at)}</p><p class="source"><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">${tx('Read the article', 'Lire l’article')}</a> <a href="#/news/today">${tx('All the news', 'Toutes les nouvelles')}</a></p>` : wait('The news', 'L’actualité'));
+    const pool = [...People.ACTS, ...inArea('pm').filter(x => x.type !== 'formule' && !x.formula)], p = pick(pool, 'pm');
+    if (p) { const x = p.best ? null : say(p); add('pm', tx('On a project', 'Sur un projet'), x ? `<h2>${esc(x.title)}</h2><p class="body">${esc(x.body)}</p>${more('#/pm/card/' + encodeURIComponent(p.id), tx('Open the card', 'Ouvrir la fiche'))}` : told(p) + more('#/pm/today/' + p.guide, tx('See this phase of a project', 'Voir cette phase du projet'))); }
+    const s = pick(scenarios(), 'bias'), c = s && list().find(x => x.id === s.card);
+    if (c) { const t = s[L] || s.en; add('bias', tx('A trap for the mind', 'Un piège de l’esprit'), `<h2 class="tale">${esc(t.text)}</h2><p class="body"><b>${esc(say(c).title)}.</b> ${esc(t.why)}</p>${more('#/bias/card/' + encodeURIComponent(c.id), tx('Read about this bias', 'Lire sur ce biais'))}`); }
+    const q = pick(People.SCENES, 'people'); add('people', tx('With people', 'Avec les gens'), told(q) + more('#/people/library/' + q.guide, tx('Read the guide: ', 'Lire le guide : ') + esc(People.TALKS.find(t => t.id === q.guide).name[L])));
+    const k = ed.fact && Know.get && say(ed.fact); add('fact', tx('Did you know', 'Le savais-tu'), k ? `<div lang="${ed.fact[L] ? L : 'en'}"><h2>${esc(k.title)}</h2><p class="body">${esc(k.body)}</p></div>${wiki(k.url)}` : wait('The discovery of the day', 'La découverte du jour'), { svg: Know.rosette(ed.fact?.theme || '', ed.fact?.en.title || day).replace('class="rosette"', 'class="art round"') });
+    out.push({ id: 'end', html: `<div class="words end-page"><h2>${tx('That is all for today.', 'C’est tout pour aujourd’hui.')}</h2><p class="body">${tx('The next edition comes tomorrow.', 'La prochaine édition arrive demain.')}</p><p class="source"><a href="#/index">${tx('Browse everything', 'Tout parcourir')}</a></p></div>` });
+    return out;
+  }
+  function edition() {
+    const day = dayOf(); if (ed?.day !== day) { ed = { day, news: null, fact: null }; leafAt = ''; }
+    const l = leaves(), keep = Object.fromEntries([...document.querySelectorAll('.page')].map(p => [p.dataset.page, p.scrollTop]));
+    view.innerHTML = `<h1 class="hide">Primer, ${new Date().toLocaleDateString(tx('en-GB', 'fr-FR'), { weekday: 'long', day: 'numeric', month: 'long' })}</h1><div class="pages" lang="${L}">${l.map(x => `<section class="page" data-page="${x.id}"><div class="sheet">${x.html}</div></section>`).join('')}</div>
+      <div class="foot"><span class="ticks" aria-hidden="true">${l.map(() => '<i></i>').join('')}</span><button id="prev">${tx('Back', 'Retour')}</button><button id="fwd">${tx('Next', 'Suite')}</button></div>`;
+    const box = $('.pages'), pages = [...box.children], ticks = [...document.querySelectorAll('.ticks i')];
+    for (const p of pages) p.scrollTop = keep[p.dataset.page] || 0;
+    const here = () => Math.min(pages.length - 1, Math.max(0, Math.round(box.scrollLeft / (box.clientWidth || 1))));
+    const mark = () => { const k = here(); leafAt = pages[k].dataset.page; ticks.forEach((t, i) => t.classList.toggle('now', i === k)); $('#prev').disabled = !k; $('#fwd').disabled = k === pages.length - 1; pages.forEach((p, i) => { p.inert = i !== k; }); };
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, to = k => box.scrollTo({ left: k * box.clientWidth, behavior: calm ? 'auto' : 'smooth' });
+    box.scrollLeft = Math.max(0, l.findIndex(x => x.id === leafAt)) * box.clientWidth; mark();
+    let w; box.onscroll = () => { clearTimeout(w); w = setTimeout(mark, 60); };
+    $('#prev').onclick = () => to(here() - 1); $('#fwd').onclick = () => to(here() + 1);
+    const keys = e => { if (sheet.open || !onEdition()) return; if (e.key === 'ArrowRight') to(Math.min(pages.length - 1, here() + 1)); else if (e.key === 'ArrowLeft') to(Math.max(0, here() - 1)); }, size = () => { const k = Math.max(0, pages.findIndex(p => p.dataset.page === leafAt)); box.scrollLeft = k * box.clientWidth; };
+    window.onkeydown = keys; window.onresize = size;
+    leave = () => { clearTimeout(w); window.onkeydown = window.onresize = null; };
+    if (!ed.news || !ed.fact) { if (!ed.tried || navigator.onLine && Date.now() - (ed.last || 0) > 6e4) { ed.last = Date.now(); fillEdition(); } }
+  }
+  // tout le reste, sur une seule page
+  function index() {
+    const l = (h, t, d) => `<li><a href="${h}"><b>${t}</b><span>${d}</span></a></li>`;
+    view.innerHTML = `<h1 class="date">Index</h1><ul class="index">${l('#/edition', tx('Today’s edition', 'L’édition du jour'), tx('A few minutes of reading', 'Quelques minutes de lecture'))}</ul>
+      <section><h2>Soft skills</h2><ul class="index">${l('#/pm/today', NAMES.pm, tx('My project, and how to run it', 'Mon projet, et comment le mener'))}${l('#/bias/today', NAMES.bias, tx('The traps of reasoning', 'Les pièges du raisonnement'))}${l('#/people/today', NAMES.people, tx('Difficult conversations', 'Les conversations difficiles'))}${l('#/know/today', NAMES.know, tx('An article at random', 'Un article au hasard'))}${l('#/news/today', NAMES.news, tx('Politics, economy, business, regulation', 'Politique, économie, entreprises, réglementation'))}</ul></section>
+      <section><h2>Hard skills</h2><ul class="index">${l('#/hard/today', tx('Formulas and calculators', 'Formules et calculs'), tx('Engineering', 'Ingénierie'))}</ul></section>
+      <div class="acts"><a class="btn" href="#/bias/tools/journal">${tx('My decisions', 'Mes décisions')}</a><button id="idx-add">${tx('Add a card', 'Ajouter une fiche')}</button><button data-sync>${cfg ? tx('Sync settings', 'Synchronisation') : tx('Connect this device', 'Connecter cet appareil')}</button></div>`;
+    $('#idx-add').onclick = () => edit();
   }
   function render() {
     leave?.(); leave = null;
     const [a, ...rest] = route();
     if (a === 'soft') { history.replaceState(null, '', '#/' + [softHome(), ...rest].map(encodeURIComponent).join('/')); hash = location.hash; render(); return; } // anciennes adresses
-    if (Object.hasOwn(NAMES, a)) { if (a !== app) { app = a; } try { localStorage.setItem(APP, JSON.stringify(app)); if (isSoft(app)) localStorage.setItem(SOFT, JSON.stringify(app)); } catch {} }
-    else if (app && a !== 'door') { history.replaceState(null, '', url('today')); }
-    else { door(); return; }
+    if (Object.hasOwn(NAMES, a)) { if (a !== app) { app = a; } if (isSoft(app)) try { localStorage.setItem(SOFT, JSON.stringify(app)); } catch {} }
+    else {
+      // l'app s'ouvre toujours sur l'édition du jour
+      if (a !== 'index') { if (a !== 'edition') { history.replaceState(null, '', '#/edition'); hash = location.hash; } }
+      app = ''; document.body.dataset.app = a === 'index' ? 'index' : 'edition'; document.title = 'Primer'; $('meta[name=theme-color]').content = '#e5dbca';
+      $('nav').innerHTML = $('#side').innerHTML = ''; $('#all').textContent = 'Index'; if (a === 'index') index(); else edition(); return;
+    }
     if (!Object.hasOwn(PAGES, section()) || section() === 'tools' && ['people', 'know', 'news'].includes(app)) { history.replaceState(null, '', url('today')); hash = location.hash; } // rubrique absente de ce volet
     document.body.dataset.app = isSoft(app) ? 'soft' : 'hard'; document.title = 'Primer · ' + NAMES[app]; $('meta[name=theme-color]').content = app === 'hard' ? '#d8d1c4' : '#e5dbca';
     const s = Object.hasOwn(PAGES, section()) ? section() : 'today'; PAGES[s]();
     const here = s === 'card' ? 'library' : s;
     $('nav').innerHTML = [['today', app === 'pm' ? 'Project' : 'Today'], ['library', app === 'people' ? 'Conversations' : app === 'news' ? 'Topics' : 'Library'], ['tools', 'Tools']].filter(([k]) => k !== 'tools' || !['people', 'know', 'news'].includes(app)).map(([k, t]) => `<a href="${url(k)}"${k === here ? ' aria-current="page"' : ''}>${t}</a>`).join('');
-    // l'autre app s'ouvre à la même rubrique
-    $('#apps').innerHTML = [[isSoft(app) ? app : softHome(), 'Soft'], ['hard', 'Hard']].map(([k, t]) => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''} aria-label="${t} skills">${t}</a>`).join('');
+    $('#all').textContent = NAMES[app];
     $('#side').innerHTML = isSoft(app) ? SOFTS.map(k => `<a href="#/${k}/${here}"${k === app ? ' aria-current="true"' : ''}>${NAMES[k]}</a>`).join('') : '';
   }
 
@@ -496,7 +558,7 @@
   $('#add').onclick = () => edit(); $('#sync').onclick = settings;
   addEventListener('hashchange', () => { if (sheet.open) shut(); hash = location.hash; const y = linked ? 0 : spots[hash] || 0; linked = false; render(); scrollTo(0, y); });
   addEventListener('storage', e => { if (e.key === DATA) { const d = read(DATA); if (Core.isData(d)) { db = Core.merge(db, d); refresh(); } } });
-  addEventListener('online', sync);
+  addEventListener('online', () => { if (ed) ed.last = 0; newsAt = 0; if (onEdition() && !sheet.open) edition(); sync(); });
   addEventListener('pagehide', () => leave?.());
   let shown = dayOf();
   document.addEventListener('visibilitychange', () => { if (document.hidden) { leave?.(); return; } if (dayOf() !== shown) { shown = dayOf(); refresh(); } tick(); sync(); });
