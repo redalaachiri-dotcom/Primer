@@ -10,7 +10,7 @@ Deux apps en une, Soft skills et Hard skills : une lecture détendue, avec des f
 - `people.js` : guides de conversation et situations à lire
 - `daily.js` : l'édition du jour (mots, gravures, choix par date)
 - `books.js` : les livres du jour
-- `works.js` : l'ouvrage du jour (texte et photo de Wikipédia)
+- `works.js` : la liste des ouvrages ; `tools/works.js` prépare textes et photos sur la branche `works`
 - `news.js` : sources et lecture des nouvelles ; `tools/news.js` les relève chaque heure (`.github/workflows/news.yml`) et les dépose sur la branche `news`
 - `know.js` : articles de Wikipédia tirés au hasard (General knowledge)
 - `calc.js` : calculs et conversions

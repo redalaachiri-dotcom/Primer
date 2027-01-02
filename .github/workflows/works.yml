@@ -1,16 +1,25 @@
-# Vérifie la liste des ouvrages quand elle change.
+# Prépare les ouvrages (textes et photos) quand la liste change, et les dépose sur la branche « works » (un seul commit, remplacé).
 name: Works
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['works.js', 'tools/check-works.js', '.github/workflows/works.yml']
+    paths: ['works.js', 'tools/works.js', '.github/workflows/works.yml']
 permissions:
-  contents: read
+  contents: write
+concurrency: works
 jobs:
-  check:
+  works:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: node tools/check-works.js
+      - run: node tools/works.js /tmp/out
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp/out
+          git init -q -b works
+          git add .
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Works'
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" works

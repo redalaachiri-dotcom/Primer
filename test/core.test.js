@@ -173,9 +173,8 @@ test('livres : complets dans les deux langues, sans doublon', () => {
 
 test('ouvrage du jour : passe au suivant si l’article ou la photo manque, refuse une image d’ailleurs', async () => {
   eq.ok(Works.LIST.length >= 90); eq.equal(new Set(Works.LIST.map(w => w.id)).size, Works.LIST.length);
-  const info = src => ({ query: { pages: [{ imageinfo: [{ thumburl: src, thumbwidth: 960, thumbheight: 640, descriptionurl: 'https://commons.wikimedia.org/wiki/File:A.jpg', extmetadata: { Artist: { value: '<a href="x">Ann &amp; Co</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] }] } });
-  const call = async (l, q) => { const t = q.get('titles'); return q.get('prop') === 'pageimages' ? { query: { pages: [t === 'B' ? {} : { pageimage: t + (t === 'L' ? '.svg' : '.jpg') }] } } : info(t === 'File:C.jpg' ? 'https://evil.test/c.jpg' : 'https://upload.wikimedia.org/d.jpg'); };
-  const know = { call, get: async ({ title }) => title === 'A' ? null : { id: 'w-' + title, area: 'know', theme: 'Structures', en: { title } } }, seq = l => k => ({ id: l[k] });
-  const d = await Works.get('2027-01-02', seq(['A', 'B', 'C', 'D']), know); eq.equal(d.id, 'w-D'); eq.equal(d.skill, 'hard'); eq.equal(Core.areaOf(d), 'hard'); eq.equal(d.photo.by, 'Ann & Co');
-  eq.equal(await Works.get('2027-01-02', seq(['A', 'B', 'L', 'B']), know), null);
+  const item = (id, src = Works.BASE + id + '.jpg') => ({ id, skill: 'hard', theme: 'Structures', en: { title: id, body: 'x' }, photo: { src, w: 9, h: 6, page: 'https://commons.wikimedia.org/wiki/File:A.jpg' } });
+  const real = globalThis.fetch, items = { B: { ...item('B'), photo: null }, C: item('C', 'https://evil.test/c.jpg'), D: item('D') }, seq = l => k => ({ id: l[k] }); let ok = true;
+  globalThis.fetch = async () => ({ ok, status: 500, json: async () => ({ items }) });
+  try { const d = await Works.get(seq(['A', 'B', 'C', 'D'])); eq.equal(d.id, 'D'); eq.equal(Core.areaOf(d), 'hard'); eq.equal(await Works.get(seq(['A', 'B'])), null); ok = false; await eq.rejects(Works.get(seq(['D']))); } finally { globalThis.fetch = real; }
 });
